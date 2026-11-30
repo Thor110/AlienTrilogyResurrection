@@ -90,3 +90,10 @@ known: which of the original's padding it reads, and whether a trimmed or zeroed
 game, across systems in the long run (32 to 64 bit; digital to analog as designs). Both engines' Modern options and
 saves would tie into the same seeds and manifests; leaderboards across seeds and the infinite RAID are ideas for later.
 
+## Catalogued and scaled (Edward, 30 November 2026)
+
+Every editor, control, Modern option, save and version as a dimension of one catalogue, named by a manifest
+(WoWEngine's docs/STATESPACE.md is the first inventory of its kind); and a game pre-rendered at its finest and scaled
+down to the plainest platform through the same formats. ALTEngine's settings (`altengine.cfg`), Modern options and
+presets are its first rows. The shared handoff is SIEVE-PROJECTS.md.
+

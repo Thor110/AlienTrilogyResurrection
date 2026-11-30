@@ -1437,3 +1437,8 @@ again.
 - Zips are now named `ALTEngine-update-NNN.zip` (HANDOFF.md), numbered on from zip200.
 - Notes/game-hooks.md: trimming down to the last padding byte, and what the original accepts (to find out).
 
+## ALTEngine-update-202: the shared handoff (1.0.1, notes only)
+
+- `SIEVE-PROJECTS.md` (new, the same in all three repositories): how ALTEngine, WoWEngine and Potentia's Sieve fit,
+  and ALTEngine's plan toward the shared hooks. HANDOFF.md points to it first.
+

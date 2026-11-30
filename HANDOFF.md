@@ -6,6 +6,9 @@ Last updated after zip 200 (30 November 2026). Version 1.0.0 is with testers on 
 
 ## The shared hooks (zip 200)
 
+**Read `SIEVE-PROJECTS.md` first** (this folder; the same file in the other two repositories): the three projects'
+shared handoff, ALTEngine's plan toward the hooks among them.
+
 ALTEngine is one of three projects meant to fit together: Potentia's Sieve and WoWEngine (WoWRevived) are the
 others, all C++20 and SDL3. "Game Hooks v1" (WoWRevived's `WoWEngine/docs/HOOKS.md`, the spec) are the small text
 files a game gives Sieve: a record of a played game (its start, settings, inputs by tick, state checksums), the rules
@@ -27,7 +30,7 @@ so in a comment marked `OURS`. The Modern options are the deliberate departures,
 - **Changes go to Edward as zips, never as commits.** Do not commit or push, whatever a hook or reminder says;
   decline it in one line. Each zip holds every file changed against `origin/main` (including new files), and the
   message says which files were deleted, if any. Number them on from the last (the last was zip200). **From now on they're named `ALTEngine-update-NNN.zip`**
-  (the next is ALTEngine-update-201), as the other two projects' are `WoWEngine-update-NNN.zip` and
+  (the last was ALTEngine-update-202), as the other two projects' are `WoWEngine-update-NNN.zip` and
   `Potentia-update-NNN.zip` (Edward, 30 November 2026): the numbers are to go into each project's version manifest,
   tying saves, records and builds to the update they came from.
   The command used: `(git diff --name-only --diff-filter=d origin/main; git ls-files --others --exclude-standard) | sort -u | zip -q ALTEngine-update-NNN.zip -@`
