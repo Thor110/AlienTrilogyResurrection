@@ -10,10 +10,25 @@
 #   Linux    apt: FFmpeg, nlohmann-json, the shader tools. Ubuntu has no SDL3 package, so CMake
 #            builds SDL from source (CMakeLists.txt), which needs the X11/Wayland and audio
 #            development packages.
-#   macOS    Homebrew: SDL3, FFmpeg, nlohmann-json, pkg-config and the shader tools.
+#   macOS    Homebrew: SDL3, FFmpeg, nlohmann-json, pkg-config and the shader tools.#
+# Building as seldom as possible (the owner, 30 November 2026): pushes start a build only when they change the
+# project's code (docs and .md files don't); the repository variable AUTO_BUILD set to "off" (Settings, Secrets and
+# variables, Actions, Variables) stops pushes and pull requests building at all, for times of testing and editing;
+# "Run workflow" on the Actions tab always builds; and "[skip ci]" in a commit message skips that one push.
 name: build
 
-on: [push, pull_request]
+on:
+  push:
+    paths:
+      - 'ALTEngine/**'
+      - '!ALTEngine/**/*.md'
+      - '.github/workflows/build.yml'
+  pull_request:
+    paths:
+      - 'ALTEngine/**'
+      - '!ALTEngine/**/*.md'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
 
 # A new push to a branch (or a pull request) cancels its run still in progress, on all three
 # systems, so only the latest commit is tested - except on main, where every run finishes: the
@@ -32,6 +47,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
+    # (AUTO_BUILD "off": only builds started by hand)
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_BUILD != 'off'
     runs-on: ${{ matrix.os }}
     defaults:
       run:

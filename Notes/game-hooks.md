@@ -52,3 +52,14 @@ replay of the port has only to match the port).
 Plain UTF-8 text; a reader skips keys it doesn't know. The padding map (`<file>.padmap`: offset, length, kind and
 value, with kinds `fill`, `zero`, `namepad`, `fixed`, `never-read`, `runtime`) and the canonical export are in
 HOOKS.md too.
+
+## Later, shared with WoWEngine (the owner, 30 November 2026)
+
+- **A modern AI option**: a computer player trained, stored and published through the seeds and records, the
+  original's behaviour kept as the default (WoWEngine PLAN I13).
+- **Scaling every way**: resolution and frame rate from the largest screens down to the fewest lines drawn, and
+  player counts and networking likewise, each a range rather than a fixed number (WoWEngine PLAN I14).
+- **Building on GitHub as seldom as possible**: `.github/workflows/build.yml` builds only for changes to
+  `ALTEngine/` code, never while the repository variable `AUTO_BUILD` is "off", always when started by hand, and
+  not for a push whose message has "[skip ci]".
+
