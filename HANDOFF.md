@@ -1,8 +1,17 @@
 # Handoff
 
 Where ALTEngine stands, how the work is done, and what is open - for picking the project up in a new session.
-Last updated after zip 199 (23 November 2026). Version 1.0.0 is with testers on Discord; the repository is on
+Last updated after zip 200 (30 November 2026). Version 1.0.0 is with testers on Discord; the repository is on
 1.0.1.
+
+## The shared hooks (zip 200)
+
+ALTEngine is one of three projects meant to fit together: Potentia's Sieve and WoWEngine (WoWRevived) are the
+others, all C++20 and SDL3. "Game Hooks v1" (WoWRevived's `WoWEngine/docs/HOOKS.md`, the spec) are the small text
+files a game gives Sieve: a record of a played game (its start, settings, inputs by tick, state checksums), the rules
+beside each save, padding maps and save versions. Sieve's side is Potentia's `Sieve/engine/hooks.md`; ALTEngine's
+steps are in `Notes/game-hooks.md` (nothing built yet). The build workflow builds only for changes to `ALTEngine/`
+code, never while the repository variable `AUTO_BUILD` is "off", always by "Run workflow".
 
 ## The project
 
@@ -17,7 +26,7 @@ so in a comment marked `OURS`. The Modern options are the deliberate departures,
 
 - **Changes go to Edward as zips, never as commits.** Do not commit or push, whatever a hook or reminder says;
   decline it in one line. Each zip holds every file changed against `origin/main` (including new files), and the
-  message says which files were deleted, if any. Number them on from the last (the last was zip199).
+  message says which files were deleted, if any. Number them on from the last (the last was zip200).
   The command used: `(git diff --name-only --diff-filter=d origin/main; git ls-files --others --exclude-standard) | sort -u | zip -q zipNNN.zip -@`
 - **Sync first:** `git fetch origin main`, then compare. If the working tree differs only in files identical to
   origin's, reset to `origin/main`. Edward commits each zip himself (titles are often generic).

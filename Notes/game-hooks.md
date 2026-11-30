@@ -63,3 +63,22 @@ HOOKS.md too.
   `ALTEngine/` code, never while the repository variable `AUTO_BUILD` is "off", always when started by hand, and
   not for a push whose message has "[skip ci]".
 
+## Save versions (zip 200)
+
+Edward's wish for every game: a save of the wrong version is noticed, refused or brought to the nearest state the
+game can hold, rather than failing. ALTEngine today: `slotN.json` with `FORMAT_VERSION 1`, and `SaveGame::Read`
+refuses anything else (`SaveGame.cpp`, the version check); Save Anywhere's snapshot (`Screens/LevelSnapshot.h`) has
+no version of its own; the engine neither reads nor writes the original game's saves (whether the original has a
+save format at all is still to check). The steps:
+
+1. `SaveGame::Read` to load older versions through a chain of migrations and refuse newer ones with a reason, not a
+   silent failure.
+2. `FORMAT_VERSION 2`: the engine's version, the rules fingerprint, the hooks version and a version for the snapshot.
+3. A snapshot of a newer or unknown version loaded as the level's start, the nearest state, and said so.
+4. The save slot screen saying what each save loads in (this version and later; the level's start only; needs Save
+   Anywhere).
+5. `slotN.rules` beside each slot.
+
+ALTEngine has no launcher of its own: the MU/TH/UR console (`Bootstrap/MuthurConsole`) is where a check of imported
+saves would sit.
+

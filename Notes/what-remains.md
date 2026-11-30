@@ -1422,3 +1422,13 @@ again.
 - **The weapon menu** opens from Pause's or Weapon Select's key or mouse binding (`menuPress`).
 - **Run mode's latch** (BUG-REPORTS.md, 11) lasts the program's run, as the original's does.
 
+## Zip 200: the shared hooks, builds as seldom as possible, save versions (1.0.1, notes only)
+
+- **No engine change.** Notes for tying ALTEngine to WoWEngine and Sieve: `Notes/game-hooks.md` (what ALTEngine
+  has toward Game Hooks v1, the steps in order, and the save-version steps), and a section in HANDOFF.md.
+- **The build workflow** (`.github/workflows/build.yml`) builds only when `ALTEngine/` code changes (not `.md`
+  files), never while the repository variable `AUTO_BUILD` is "off", always by "Run workflow", and not for a push
+  whose message has "[skip ci]" (already in from the 30 November commit; written down here).
+- **Next, when wanted:** the shared hash and rules fingerprint, a state checksum and its test, then the recorder
+  (Notes/game-hooks.md, steps 1-3).
+
