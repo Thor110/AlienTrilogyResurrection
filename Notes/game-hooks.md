@@ -132,3 +132,10 @@ its delivery and the rounds it was tested in, and later unpack to each platform 
 In WoWEngine a record, a game and a save are one state (seed and settings, orders by tick, checksums), so a record
 plays back at any resolution. ALTEngine's recorder (step 3 above) would give it the same: a level kept as its start
 and its inputs by tick is the same at every resolution and frame rate (Potentia IDEAS 19.291).
+
+## Profile colours (Edward, round 331: an idea, not planned)
+
+Alien Trilogy has multiplayer and user profiles; a colour picker could shift or change the colours of a profile's
+sprites (as WoWEngine's picker will each side's), each profile's choices a small state space of its own. In the long
+run such profiles could be shared through Sieve's infinite RAID, for those who attach Sieve; ALTEngine never needs
+it (HANDOFF.md "Sieve is optional").

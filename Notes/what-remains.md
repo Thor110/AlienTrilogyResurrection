@@ -1472,3 +1472,8 @@ again.
 
 - SIEVE-PROJECTS.md, SIEVE-UPDATES.md (WoWEngine's wave 1 and replay tools). Notes/game-hooks.md: one state, three forms.
 - Sieve is optional, never on, barely a side note in ALTEngine (HANDOFF.md, the standing rule from round 324).
+
+## ALTEngine-update-209-331: notes only
+
+- Notes/game-hooks.md: profile colours (a colour picker for the multiplayer profiles' sprites), an idea of Edward's.
+- SIEVE-PROJECTS.md and SIEVE-UPDATES.md brought to round 331 (rounds 325-330 were WoWEngine's and Potentia's).

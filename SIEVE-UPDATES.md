@@ -19,10 +19,10 @@ folders they touched); each build runs it and puts the notes on the run's page a
 
 | Project | Numbers | Where they're kept |
 | --- | --- | --- |
-| WoWEngine | version 0.3.3; update 324 (the round) | WoWEngine/CMakeLists.txt |
+| WoWEngine | version 0.3.3; update 331 (the round) | WoWEngine/CMakeLists.txt |
 | Sieve (in Potentia) | program 0.13.80; manifest v34 (v35 in draft); rope 17 | Sieve/CMakeLists.txt, tools/cli/draft.hpp, pack.hpp |
-| Potentia | delivery 014 (the zips) | this log |
-| ALTEngine | version 1.0.1; delivery 208 | ALTEngine/VERSION, this log |
+| Potentia | delivery 017 (the zips) | this log |
+| ALTEngine | version 1.0.1; delivery 209 | ALTEngine/VERSION, this log |
 
 So Potentia alone has four numbers (its deliveries, Sieve's program, the manifest Sieve makes, the rope), and a save,
 level, scenario or record can name every one it depends on: the combination, not one number, is its version
@@ -42,3 +42,10 @@ level, scenario or record can name every one it depends on: the combination, not
 | 322 | 322 | 012-322 | 206-322 | patch notes made by every build (`sieve_notes.py`); every project's numbers tabled; the release pipeline noted; ALTEngine's and Sieve's preparation closed |
 | 323 | 323 | 013-323 | 207-323 | WoWEngine's final task list (docs/FINAL.md): reviews, tools, the arena, the Sieve-to-WoW AI, then the handoff |
 | 324 | 324 | 014-324 | 208-324 | WoWEngine's final list begun: wave 1 of agents read and fixed, `--replay --verify`, kept records as tests, sweeps that narrow; one state, three forms noted; **Sieve optional, never on, in both engines (the standing rule); from 325 WoWEngine only** |
+| 325 | 325 | 015-325 | - | each project its own state space noted (Potentia IDEAS 19.293); from here WoWEngine only, Potentia and ALTEngine untouched until Edward asks (ALTEngine's copies of these files stay at round 324) |
+| 326 | 326 | - | - | WoWEngine only: walk about (the battle map in first person, paused); the records review applied (this copy only: Potentia's and ALTEngine's catch up when Edward asks) |
+| 327 | 327 | - | - | WoWEngine only: saves stay the original's (save v1); the save bridge (`--check-save` per target game, `--convert-save`); original first, expanded later, the bridge in the middle |
+| 328 | 328 | - | - | WoWEngine only: the battle music plays throughout (a skirmish's war map timer, the original's hold made a setting); music in every mode set out; a modern default, the original a setting away, an off switch |
+| 329 | 329 | - | - | WoWEngine only: music checked in every mode a script reaches; the AI on either side or both, the arena and a first baseline; limits, save version, save correction, AI difficulty, formations and releases noted (PLAN I29-I33) |
+| 330 | 330 | 016-330 | - | a warning past six units to an object; a FAQ for players; chains of saves, pictures scaled without limit, state-space gaming noted (WoWEngine PLAN I34-I35, Potentia IDEAS 19.294-19.297) |
+| 331 | 331 | 017-331 | 209-331 | each side's battle colours a setting (the picker's first step); the picker's design and a Depth menu noted; Overboard! (1997) the planned third game; ALTEngine: profile colours noted |
