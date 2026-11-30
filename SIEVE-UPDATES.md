@@ -19,10 +19,10 @@ folders they touched); each build runs it and puts the notes on the run's page a
 
 | Project | Numbers | Where they're kept |
 | --- | --- | --- |
-| WoWEngine | version 0.3.3; update 334 (the round) | WoWEngine/CMakeLists.txt |
+| WoWEngine | version 0.3.3; update 340 (the engine; the rounds go on: a round of docs alone keeps it) | WoWEngine/CMakeLists.txt |
 | Sieve (in Potentia) | program 0.13.80; manifest v34 (v35 in draft); rope 17 | Sieve/CMakeLists.txt, tools/cli/draft.hpp, pack.hpp |
-| Potentia | delivery 020 (the zips) | this log |
-| ALTEngine | version 1.0.1; delivery 211 | ALTEngine/VERSION, this log |
+| Potentia | delivery 026 (the zips) | this log |
+| ALTEngine | version 1.0.1; delivery 212 | ALTEngine/VERSION, this log |
 
 So Potentia alone has four numbers (its deliveries, Sieve's program, the manifest Sieve makes, the rope), and a save,
 level, scenario or record can name every one it depends on: the combination, not one number, is its version
@@ -52,3 +52,10 @@ level, scenario or record can name every one it depends on: the combination, not
 | 332 | 332 | 018-332 | 210-332 | the colour picker built; WoWEngine's final list condensed; 30 players and one base difficulty noted; ALTEngine: its font, every version (DOS, PlayStation, Saturn) and the Saturn's sound chip noted; texture packs painted by players noted |
 | 333 | 333 | 019-333 | - | custom campaigns' own colours; a save's scale in its header, a side-by-side testing platform, language layers noted; Edward's words in VOICES |
 | 334 | 334 | 020-334 | 211-334 | the look-over: WoWEngine's modes against its options (docs/MODES.md) and the lock-down list; filming and new trailers planned for all three |
+| 335 | 335 | - | - | WoWEngine only: cheats kept in skirmish records; the rules for extending any range; every mode as switches in their smallest form |
+| 336 | 336 | 021-336 | - | each game's own colours kept with its saves, random colours; the main README brought up to date; colour presets and ranges noted |
+| 337 | 337 | 022-337 | - | the retreat arrows checked in six combinations; campaigns' versions and the rule of state spaces noted |
+| 338 | 338 | 023-338 | - | retreat arrows in a network match checked; the engine's text in all five languages checked; aiming for perfection and the trailers' theme (all data already exists) noted |
+| 339 | 339 | 024-339 | - | notes: the war map's colours as a slider, 30 sides' colours and handicaps, the trailer's arrows scene |
+| 340 | 340 (docs; the engine at 339) | 025-340 | - | the remaining lists brought together; new factions as an idea; every asset replaceable noted |
+| 341 | 341 (the engine at 340) | 026-341 | 212-341 | WoWEngine's own AI built and trained (about even with the original's so far); a three-agent review and its cleanups; the two engines' shared principles written up; bots, handicaps and groups' specials noted |

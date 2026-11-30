@@ -139,3 +139,12 @@ Alien Trilogy has multiplayer and user profiles; a colour picker could shift or 
 sprites (as WoWEngine's picker will each side's), each profile's choices a small state space of its own. In the long
 run such profiles could be shared through Sieve's infinite RAID, for those who attach Sieve; ALTEngine never needs
 it (HANDOFF.md "Sieve is optional").
+
+## The order of operations, shared (round 341)
+
+A review of both engines found them following one set of principles, worked out apart: padding by kind from a table,
+only proven bytes trimmed, the unexpected refused, content plus map giving the file back, the original files untouched;
+and ALTEngine's order, the trim always last because every offset is written against the untrimmed layout, each step
+reversible (Patch/README.txt). Written up for Sieve in Potentia's engine/hooks.md "The principles both games follow".
+WoWEngine's review also found the padding maps save nothing under a compressor: they're for one canonical form of each
+file, not for size. The step still open here: never-read bytes carried as residue, so `Expand(Trim(x)) == x` exactly.

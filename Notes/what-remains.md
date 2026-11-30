@@ -1494,3 +1494,7 @@ again.
 - When the work in hand is done, ALTEngine gets a new trailer, long and short, showing its updates since the last
   one; planned much more thoroughly than before, with no rush. Its description links the owner's other work
   (WoWEngine, Sieve) as fellow projects only; ALTEngine never needs Sieve (HANDOFF.md "Sieve is optional").
+
+## ALTEngine-update-212-341: notes only
+
+- Notes/game-hooks.md: the order of operations shared with WoWEngine (a review of both, round 341).
