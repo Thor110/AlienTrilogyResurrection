@@ -1488,3 +1488,9 @@ again.
   in detail; noted here so it isn't lost).
 - **Profile colours** (round 331, Notes/game-hooks.md): a picker for the multiplayer profiles' colours; WoWEngine's
   colour picker was built in its update 332 as the pattern (sliders turning each side's colours, samples shown).
+
+## ALTEngine-update-211-334: the next trailer (notes only)
+
+- When the work in hand is done, ALTEngine gets a new trailer, long and short, showing its updates since the last
+  one; planned much more thoroughly than before, with no rush. Its description links the owner's other work
+  (WoWEngine, Sieve) as fellow projects only; ALTEngine never needs Sieve (HANDOFF.md "Sieve is optional").
