@@ -1447,3 +1447,7 @@ again.
 - Notes/game-hooks.md: Edward's idea of a cell-based level editor making maps for every engine and version of the
   game, the original's DOS engine among them, through to Blender (not planned yet). SIEVE-PROJECTS.md updated.
 
+## ALTEngine-update-204: crossovers noted (1.0.1, notes only)
+
+- Notes/game-hooks.md: Edward's idea of crossing ALTEngine and WoWEngine over. SIEVE-PROJECTS.md updated.
+

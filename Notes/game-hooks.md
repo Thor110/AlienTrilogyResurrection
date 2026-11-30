@@ -106,3 +106,9 @@ original's DOS engine (written through the same patch stages ALTViewer and ALTEn
 own, a level exported to Blender as a model and back, and in time maps for other engines through Sieve (Potentia
 IDEAS 19.283). Not planned yet: after the hooks and the 1.0.1 work.
 
+## Crossovers (Edward, 30 November 2026)
+
+ALTEngine and WoWEngine "use very similar but different systems": an automated harness could cross them over,
+WoWEngine's battle map entered in first person one way, Alien Trilogy's levels played as a strategy map the other,
+through the shared hooks and the level editor above (Potentia IDEAS 19.285). An idea only.
+
