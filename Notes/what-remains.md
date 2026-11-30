@@ -1442,3 +1442,8 @@ again.
 - `SIEVE-PROJECTS.md` (new, the same in all three repositories): how ALTEngine, WoWEngine and Potentia's Sieve fit,
   and ALTEngine's plan toward the shared hooks. HANDOFF.md points to it first.
 
+## ALTEngine-update-203: a level editor noted (1.0.1, notes only)
+
+- Notes/game-hooks.md: Edward's idea of a cell-based level editor making maps for every engine and version of the
+  game, the original's DOS engine among them, through to Blender (not planned yet). SIEVE-PROJECTS.md updated.
+

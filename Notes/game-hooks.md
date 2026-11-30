@@ -97,3 +97,12 @@ Every editor, control, Modern option, save and version as a dimension of one cat
 down to the plainest platform through the same formats. ALTEngine's settings (`altengine.cfg`), Modern options and
 presets are its first rows. The shared handoff is SIEVE-PROJECTS.md.
 
+## A level editor for every engine (Edward, 30 November 2026)
+
+Alien Trilogy's levels are built of cells (the MAP0 records; Notes/geometry-level-flags.txt and its door and lift
+notes), which "would make for an easy-ish level editor through to Blender and OBJ and graphics scaling too". The idea:
+an editor on ALTEngine that makes and installs maps for every engine and version of the game, new levels for the
+original's DOS engine (written through the same patch stages ALTViewer and ALTEngine apply) as well as ALTEngine's
+own, a level exported to Blender as a model and back, and in time maps for other engines through Sieve (Potentia
+IDEAS 19.283). Not planned yet: after the hooks and the 1.0.1 work.
+
