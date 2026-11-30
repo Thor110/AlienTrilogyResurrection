@@ -1477,3 +1477,14 @@ again.
 
 - Notes/game-hooks.md: profile colours (a colour picker for the multiplayer profiles' sprites), an idea of Edward's.
 - SIEVE-PROJECTS.md and SIEVE-UPDATES.md brought to round 331 (rounds 325-330 were WoWEngine's and Potentia's).
+
+## ALTEngine-update-210-332: Edward's reminders (notes only)
+
+- **The main menu's font**: the main menu doesn't use the original's font as the original does; the font could be
+  used in more places, and made adjustable (a setting, as WoWEngine's menu scale is).
+- **Every version of the game**: in theory ALTEngine could load each version's files, the PC (DOS), PlayStation and
+  Sega Saturn releases, which are much alike, with their palettes, scales and differences as settings.
+- **The Saturn's sound**: emulating its Yamaha sound chip as a Modern option in the sound settings (not yet planned
+  in detail; noted here so it isn't lost).
+- **Profile colours** (round 331, Notes/game-hooks.md): a picker for the multiplayer profiles' colours; WoWEngine's
+  colour picker was built in its update 332 as the pattern (sliders turning each side's colours, samples shown).
