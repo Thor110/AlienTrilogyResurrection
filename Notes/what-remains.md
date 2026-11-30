@@ -1432,3 +1432,8 @@ again.
 - **Next, when wanted:** the shared hash and rules fingerprint, a state checksum and its test, then the recorder
   (Notes/game-hooks.md, steps 1-3).
 
+## ALTEngine-update-201: the zips' new names (1.0.1, notes only)
+
+- Zips are now named `ALTEngine-update-NNN.zip` (HANDOFF.md), numbered on from zip200.
+- Notes/game-hooks.md: trimming down to the last padding byte, and what the original accepts (to find out).
+

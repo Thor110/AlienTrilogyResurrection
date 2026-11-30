@@ -82,3 +82,11 @@ save format at all is still to check). The steps:
 ALTEngine has no launcher of its own: the MU/TH/UR console (`Bootstrap/MuthurConsole`) is where a check of imported
 saves would sit.
 
+## Trimming, and the original (Edward, 30 November 2026)
+
+The byte savings go down to every last padding byte: in ALTEngine's own files first (`LevelTrim`, never-read bytes
+kept as residue so the trim is exact), and, if it can be found out, in what the original game accepts (not yet
+known: which of the original's padding it reads, and whether a trimmed or zeroed file still loads). The same for every
+game, across systems in the long run (32 to 64 bit; digital to analog as designs). Both engines' Modern options and
+saves would tie into the same seeds and manifests; leaderboards across seeds and the infinite RAID are ideas for later.
+
