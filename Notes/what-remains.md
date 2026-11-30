@@ -1467,3 +1467,8 @@ again.
 
 - SIEVE-PROJECTS.md and SIEVE-UPDATES.md: WoWEngine's final task list (its docs/FINAL.md). Its arena and trained AI
   are the pattern for ALTEngine's step 7 (Notes/game-hooks.md) once the hooks exist here.
+
+## ALTEngine-update-208-324: shared files only
+
+- SIEVE-PROJECTS.md, SIEVE-UPDATES.md (WoWEngine's wave 1 and replay tools). Notes/game-hooks.md: one state, three forms.
+- Sieve is optional, never on, barely a side note in ALTEngine (HANDOFF.md, the standing rule from round 324).

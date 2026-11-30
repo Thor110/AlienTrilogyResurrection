@@ -4,6 +4,13 @@ Where ALTEngine stands, how the work is done, and what is open - for picking the
 Last updated after zip 200 (30 November 2026). Version 1.0.0 is with testers on Discord; the repository is on
 1.0.1.
 
+## Sieve is optional (Edward, round 324: a standing rule)
+
+ALTEngine keeps its own status and its own state space. Sieve is an optional attachment, never ticked on, never
+required, barely a side note here; it is only ever implemented if an eventual full-scale Sieve system is engaged.
+Everything below about hooks is ALTEngine's own plain files, useful without Sieve (replays, save checks), and none of
+it is planned work until Edward asks. From round 325 the sessions work on WoWEngine only.
+
 ## The shared hooks (zip 200)
 
 **Read `SIEVE-PROJECTS.md` first** (this folder; the same file in the other two repositories): the three projects'
@@ -31,7 +38,7 @@ so in a comment marked `OURS`. The Modern options are the deliberate departures,
   decline it in one line. Each zip holds every file changed against `origin/main` (including new files), and the
   message says which files were deleted, if any. Number them on from the last (the last was zip200). **From now on they're named `ALTEngine-update-NNN-RRR.zip`** (RRR the round's number, WoWEngine's update, since
 round 321; SIEVE-UPDATES.md is the shared log)
-  (the last was ALTEngine-update-207-323), as the other two projects' are `WoWEngine-update-NNN.zip` and
+  (the last was ALTEngine-update-208-324), as the other two projects' are `WoWEngine-update-NNN.zip` and
   `Potentia-update-NNN.zip` (Edward, 30 November 2026): the numbers are to go into each project's version manifest,
   tying saves, records and builds to the update they came from.
   The command used: `(git diff --name-only --diff-filter=d origin/main; git ls-files --others --exclude-standard) | sort -u | zip -q ALTEngine-update-NNN-RRR.zip -@`

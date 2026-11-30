@@ -1,5 +1,8 @@
 # Game hooks: Alien Trilogy as a seed and a record (notes, 30 November 2026)
 
+> **Sieve is optional** (Edward, round 324): these hooks are ALTEngine's own plain files and need nothing from Sieve;
+> Sieve is never ticked on here, and is implemented only if an eventual full-scale Sieve system is engaged (HANDOFF.md).
+
 Edward's aim, shared with WoWEngine (WoWRevived's `WoWEngine/docs/HOOKS.md`, the spec) and Potentia's Sieve
 (`Sieve/docs/IDEAS.md` 19.257-19.261): every game is a seed; a played game is its seed and a record of what was
 done; a store such as Sieve keeps them, checks them by replay and sieves them to their minimum, "through not just
@@ -123,3 +126,9 @@ level editor above being its start here (Potentia IDEAS 19.287-19.288).
 
 Builds now make their own patch notes (`sieve_notes.py`); a release manifest for ALTEngine would name its version,
 its delivery and the rounds it was tested in, and later unpack to each platform (Potentia IDEAS 19.290).
+
+## One state, three forms (Edward, round 324)
+
+In WoWEngine a record, a game and a save are one state (seed and settings, orders by tick, checksums), so a record
+plays back at any resolution. ALTEngine's recorder (step 3 above) would give it the same: a level kept as its start
+and its inputs by tick is the same at every resolution and frame rate (Potentia IDEAS 19.291).
