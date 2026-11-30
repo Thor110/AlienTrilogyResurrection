@@ -119,3 +119,7 @@ SIEVE-UPDATES.md, the numbers meant for the version manifests so saves and build
 developer options as personal options: picking up, placing and transforming any element of a level a player owns, the
 level editor above being its start here (Potentia IDEAS 19.287-19.288).
 
+## Patch notes and releases (Edward, round 322)
+
+Builds now make their own patch notes (`sieve_notes.py`); a release manifest for ALTEngine would name its version,
+its delivery and the rounds it was tested in, and later unpack to each platform (Potentia IDEAS 19.290).

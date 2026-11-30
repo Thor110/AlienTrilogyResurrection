@@ -1456,3 +1456,9 @@ again.
 - `SIEVE-UPDATES.md` (new, the same in all three repositories): one line a round. Zips are now
   `ALTEngine-update-NNN-RRR.zip` (HANDOFF.md). Notes/game-hooks.md: the version lattice, personal options.
 
+## ALTEngine-update-206-322: patch notes made by the build (1.0.1, no engine change)
+
+- `sieve_notes.py` (new, the same in all three repositories) and a "Patch notes" step in .github/workflows/build.yml:
+  each build's numbers, the update log's round and the commits, on the run's page and kept as `patch-notes`.
+- With this the notes and preparation for the hooks are closed (Notes/game-hooks.md has the steps); work here goes
+  back to 1.0.1 until a session takes the hooks up.
