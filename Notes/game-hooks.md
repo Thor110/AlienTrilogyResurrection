@@ -112,3 +112,10 @@ ALTEngine and WoWEngine "use very similar but different systems": an automated h
 WoWEngine's battle map entered in first person one way, Alien Trilogy's levels played as a strategy map the other,
 through the shared hooks and the level editor above (Potentia IDEAS 19.285). An idea only.
 
+## Version lattice and personal options (Edward, round 321)
+
+Deliveries are now `ALTEngine-update-NNN-RRR.zip` (RRR the round, WoWEngine's update number), logged in
+SIEVE-UPDATES.md, the numbers meant for the version manifests so saves and builds can be traced across versions. And
+developer options as personal options: picking up, placing and transforming any element of a level a player owns, the
+level editor above being its start here (Potentia IDEAS 19.287-19.288).
+

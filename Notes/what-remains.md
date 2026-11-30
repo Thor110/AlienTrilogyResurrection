@@ -1451,3 +1451,8 @@ again.
 
 - Notes/game-hooks.md: Edward's idea of crossing ALTEngine and WoWEngine over. SIEVE-PROJECTS.md updated.
 
+## ALTEngine-update-205-321: the update log and the paired numbers (1.0.1, notes only)
+
+- `SIEVE-UPDATES.md` (new, the same in all three repositories): one line a round. Zips are now
+  `ALTEngine-update-NNN-RRR.zip` (HANDOFF.md). Notes/game-hooks.md: the version lattice, personal options.
+
