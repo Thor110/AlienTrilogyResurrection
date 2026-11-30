@@ -1,0 +1,54 @@
+# Game hooks: Alien Trilogy as a seed and a record (notes, 30 November 2026)
+
+Edward's aim, shared with WoWEngine (WoWRevived's `WoWEngine/docs/HOOKS.md`, the spec) and Potentia's Sieve
+(`Sieve/docs/IDEAS.md` 19.257-19.261): every game is a seed; a played game is its seed and a record of what was
+done; a store such as Sieve keeps them, checks them by replay and sieves them to their minimum, "through not just
+compression but procedural nature game style save systems and design systems". These notes are what ALTEngine has
+toward the shared hooks ("Game Hooks v1") and the small steps to take. Nothing here is compression; that waits until
+the game is right.
+
+## What ALTEngine has already
+
+- **The seed**: the original's six-word generator (`src/Game/OriginalRandom.h`), started from the same table at each
+  level, so a level, its difficulty and the rules are the seed. The bots and multiplayer spawns use generators of
+  their own.
+- **A record in all but name**: the attract demos (`src/Game/DemoPlayback.h`, `DEMO111/211/311.BIN`: 900 u16 input
+  words a demo, one a tick at 69.74 Hz). There is no recorder.
+- **Saves**: `slotN.json` (`src/Game/SaveGame.h`, FORMAT_VERSION 1); Save Anywhere's `snapshot` leaves out transient
+  state (particles, a creature's current action), so a replay from one won't match a straight run.
+- **Padding mapped**: `src/Formats/LevelTrim.h` (MAP0 to MAPT, a table of dropped bytes a record), and
+  `Notes/unread-bytes-notes.txt`. `Normalized()` zeroes never-read bytes, so the trim isn't exact where they aren't 0.
+- **Not yet**: a state checksum, a rules fingerprint (`Bootstrap/SessionRules.h` is the list to hash), lockstep.
+
+## The steps (hooks only), in order
+
+1. **A recorder**: each tick's input written to a `.rec` (Game Hooks v1, below), played back the way `DemoPlayback`
+   plays. First settle how analogue mouse look becomes a fixed value a tick (the demos' u16 word can't hold it).
+2. **A state checksum**: FNV-1a 64 over the player, creatures, doors, lifts, cells, the generator's six words and
+   its draw count, behind a flag; a test that one record run twice sums alike. First check the simulation steps at a
+   fixed rate (a comment at `GameplayScreen.cpp:5811` says an accumulator was taken out: not checked).
+3. **A rules fingerprint**: a hash of `SessionRules`, the testing options and the version, in the slot's JSON and in
+   records (WoWEngine's: 8 hex digits, `<save>.rules` beside each save; a way to tell, not a lock).
+4. **A padding map**: `--padmap` from `LevelTrim`'s table, `never-read` bytes kept as residue so the trim is exact.
+5. `hooks` and `rules` fields in `slotN.json`.
+
+To wait: compression, lockstep networking, full snapshots, matching the original's demo 1.1.1 draw for draw (a
+replay of the port has only to match the port).
+
+## Game Hooks v1, the record (from HOOKS.md)
+
+    game-record 1
+    game altengine <version>
+    hooks 1
+    rules <8 hex>
+    tick-hz 69.74
+    start level 111
+    settings <the engine's own line>
+    ---
+    <tick> <input word, hex> <mouse dx> <mouse dy>     (an order line: only ticks where the input changes)
+    =<tick> <state checksum, 16 hex>
+    end <tick>
+
+Plain UTF-8 text; a reader skips keys it doesn't know. The padding map (`<file>.padmap`: offset, length, kind and
+value, with kinds `fill`, `zero`, `namepad`, `fixed`, `never-read`, `runtime`) and the canonical export are in
+HOOKS.md too.

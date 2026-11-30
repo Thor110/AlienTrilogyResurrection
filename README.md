@@ -142,6 +142,8 @@ Thanks to Drelvak who is working on Diablo 1 first person for the inspiration, w
 
 Thanks to TrialMacameau for testing the project.
 
+Thanks to 'Ryan's Bizarre Adventure' for testing the project.
+
 ## Engine Reimplementation
 
 Engine reimplementation is currently a work in progress. What changed in each version: [PATCH-NOTES.md](PATCH-NOTES.md).
