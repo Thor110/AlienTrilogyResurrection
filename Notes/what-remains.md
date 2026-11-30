@@ -1462,3 +1462,8 @@ again.
   each build's numbers, the update log's round and the commits, on the run's page and kept as `patch-notes`.
 - With this the notes and preparation for the hooks are closed (Notes/game-hooks.md has the steps); work here goes
   back to 1.0.1 until a session takes the hooks up.
+
+## ALTEngine-update-207-323: shared files only
+
+- SIEVE-PROJECTS.md and SIEVE-UPDATES.md: WoWEngine's final task list (its docs/FINAL.md). Its arena and trained AI
+  are the pattern for ALTEngine's step 7 (Notes/game-hooks.md) once the hooks exist here.
