@@ -478,6 +478,22 @@ namespace ALTEngine::Screens
 
         PauseMenuResult result;
         bool running = true;
+        // The Auto Mapper's map mode (below): its size (1, 2, 4 or 8 times), the
+        // cell it is centred on, and whether the map was drawn last frame.
+        bool mapMode = false;
+        int mapZoom = 1;
+        float mapCentreX = playerGridX, mapCentreZ = playerGridZ;
+        bool mapWasDrawn = false, mapDrawnThisFrame = false;
+        // Where the map was last drawn, in the renderer's pixels, and whether
+        // the mouse has hold of it.
+        SDL_FRect mapDrawnRect{ 0.0f, 0.0f, 0.0f, 0.0f };
+        bool mapDragging = false;
+        bool mapZoomAllowed = false;
+        {
+            ALTEngine::Bootstrap::Config zoomConfig;
+            mapZoomAllowed = ALTEngine::Bootstrap::ModernSettings(zoomConfig)
+                .IsActive(ALTEngine::Bootstrap::ModernFeature::AutoMapperZoom);
+        }
 
         while (running)
         {
@@ -654,10 +670,138 @@ namespace ALTEngine::Screens
                 return ALTEngine::Menu::ParentOf(root, path).label == "Exit Game";
             };
 
+            // MAP MODE (OURS, Modern: Auto Mapper Zoom). Enter on the Auto
+            // Mapper, with its map showing, hands the keys to the map: the
+            // arrows move it, + and - (Page Up and Down, or the wheel) change
+            // its size, Enter or Escape hands them back. Outside it the menu
+            // is the original's.
+            const bool onAutoMapper = path.size() == 1
+                && root.children[static_cast<size_t>(path[0])].label == "Auto Mapper";
+            if (!onAutoMapper || !mapWasDrawn || !mapZoomAllowed) { mapMode = false; }
+            auto mapZoomBy = [&](int steps) {
+                mapZoom = std::clamp(steps > 0 ? mapZoom * 2 : mapZoom / 2, 1, 8);
+                SfxPlayer::Play(SfxId::MenuMove, cdDirectory);
+            };
+            auto mapMoveBy = [&](float dx, float dz) {
+                // A quarter of what shows, so the same key press feels the
+                // same at any size.
+                const float step = level ? std::max(1.0f, static_cast<float>(level->header.mapLength) / (4.0f * static_cast<float>(mapZoom))) : 1.0f;
+                mapCentreX += dx * step;
+                mapCentreZ += dz * step;
+                if (level)
+                {
+                    mapCentreX = std::clamp(mapCentreX, 0.0f, static_cast<float>(level->header.mapLength));
+                    mapCentreZ = std::clamp(mapCentreZ, 0.0f, static_cast<float>(level->header.mapWidth));
+                }
+            };
+
+            // THE MOUSE ON THE MAP, whether or not the keys have been handed
+            // to it: the wheel changes its size, and holding the left button
+            // on it drags it about. The pointer is given in window units and
+            // the map in the renderer's pixels, so each event is converted.
+            const bool mapUsable = onAutoMapper && mapWasDrawn && mapZoomAllowed && level != nullptr;
+            if (!mapUsable) { mapDragging = false; }
+            auto overMap = [&](float x, float y) {
+                return x >= mapDrawnRect.x && x < mapDrawnRect.x + mapDrawnRect.w
+                    && y >= mapDrawnRect.y && y < mapDrawnRect.y + mapDrawnRect.h;
+            };
+            // What is shown is drawn.w pixels across for (map length / size)
+            // cells; the centre is kept where the drawing will hold it, so a
+            // drag at an edge does not have to be undone before it moves.
+            auto mapCellPixels = [&]() {
+                return mapDrawnRect.w * static_cast<float>(mapZoom) / static_cast<float>(std::max<int>(1, level->header.mapLength));
+            };
+            auto holdMapCentre = [&]() {
+                const float halfWide = static_cast<float>(level->header.mapLength) / (2.0f * static_cast<float>(mapZoom));
+                const float halfHigh = static_cast<float>(level->header.mapWidth) / (2.0f * static_cast<float>(mapZoom));
+                mapCentreX = std::clamp(mapCentreX, halfWide, static_cast<float>(level->header.mapLength) - halfWide);
+                mapCentreZ = std::clamp(mapCentreZ, halfHigh, static_cast<float>(level->header.mapWidth) - halfHigh);
+            };
+
             SDL_Event event;
             while (SDL_PollEvent(&event))
             {
+                if (event.type == SDL_EVENT_MOUSE_WHEEL || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN
+                    || event.type == SDL_EVENT_MOUSE_BUTTON_UP || event.type == SDL_EVENT_MOUSE_MOTION)
+                {
+                    SDL_ConvertEventToRenderCoordinates(renderer, &event);
+                }
                 if (event.type == SDL_EVENT_QUIT) { result.outcome = PauseMenuOutcome::WindowClosed; running = false; }
+                else if (mapUsable && event.type == SDL_EVENT_MOUSE_WHEEL && event.wheel.y != 0
+                         && (mapMode || overMap(event.wheel.mouse_x, event.wheel.mouse_y)))
+                {
+                    // Larger round the cell under the pointer, so what is
+                    // pointed at stays put; from the whole level it starts
+                    // from the level's middle.
+                    const int before = mapZoom;
+                    if (before == 1)
+                    {
+                        mapCentreX = static_cast<float>(level->header.mapLength) * 0.5f;
+                        mapCentreZ = static_cast<float>(level->header.mapWidth) * 0.5f;
+                    }
+                    const bool pointed = overMap(event.wheel.mouse_x, event.wheel.mouse_y) && mapCellPixels() > 0.0f;
+                    float cellX = mapCentreX, cellZ = mapCentreZ;
+                    const float offX = event.wheel.mouse_x - (mapDrawnRect.x + mapDrawnRect.w * 0.5f);
+                    const float offZ = event.wheel.mouse_y - (mapDrawnRect.y + mapDrawnRect.h * 0.5f);
+                    if (pointed)
+                    {
+                        holdMapCentre();
+                        cellX = mapCentreX + offX / mapCellPixels();
+                        cellZ = mapCentreZ + offZ / mapCellPixels();
+                    }
+                    mapZoomBy(event.wheel.y > 0 ? 1 : -1);
+                    if (pointed && mapZoom != before && mapCellPixels() > 0.0f)
+                    {
+                        mapCentreX = cellX - offX / mapCellPixels();
+                        mapCentreZ = cellZ - offZ / mapCellPixels();
+                    }
+                    holdMapCentre();
+                }
+                else if (mapUsable && event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT
+                         && overMap(event.button.x, event.button.y))
+                {
+                    mapDragging = true;
+                    holdMapCentre();
+                }
+                else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP && event.button.button == SDL_BUTTON_LEFT)
+                {
+                    mapDragging = false;
+                }
+                else if (mapUsable && mapDragging && event.type == SDL_EVENT_MOUSE_MOTION && mapCellPixels() > 0.0f)
+                {
+                    // The map follows the pointer: the cell held stays under it.
+                    mapCentreX -= event.motion.xrel / mapCellPixels();
+                    mapCentreZ -= event.motion.yrel / mapCellPixels();
+                    holdMapCentre();
+                }
+                else if (mapMode && event.type == SDL_EVENT_KEY_DOWN)
+                {
+                    switch (event.key.key)
+                    {
+                    case SDLK_UP:    mapMoveBy(0.0f, -1.0f); break;
+                    case SDLK_DOWN:  mapMoveBy(0.0f, 1.0f); break;
+                    case SDLK_LEFT:  mapMoveBy(-1.0f, 0.0f); break;
+                    case SDLK_RIGHT: mapMoveBy(1.0f, 0.0f); break;
+                    case SDLK_PLUS: case SDLK_EQUALS: case SDLK_KP_PLUS: case SDLK_PAGEUP:
+                        mapZoomBy(1); break;
+                    case SDLK_MINUS: case SDLK_KP_MINUS: case SDLK_PAGEDOWN:
+                        mapZoomBy(-1); break;
+                    case SDLK_RETURN: case SDLK_KP_ENTER: case SDLK_ESCAPE:
+                        mapMode = false;
+                        SfxPlayer::Play(SfxId::MenuSelect, cdDirectory);
+                        break;
+                    default: break;
+                    }
+                }
+                else if (event.type == SDL_EVENT_KEY_DOWN
+                         && (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER)
+                         && onAutoMapper && mapWasDrawn && mapZoomAllowed)
+                {
+                    // Into map mode, twice the size to begin with, on the player.
+                    mapMode = true;
+                    if (mapZoom < 2) { mapZoom = 2; mapCentreX = playerGridX; mapCentreZ = playerGridZ; }
+                    SfxPlayer::Play(SfxId::MenuSelect, cdDirectory);
+                }
                 else if (event.type == SDL_EVENT_KEY_DOWN)
                 {
                     switch (event.key.key)
@@ -934,11 +1078,15 @@ namespace ALTEngine::Screens
 
                     ALTEngine::Renderer::MinimapStyle style;
                     style.drawTriggers = true; // room to be informative here
+                    style.zoom = mapZoomAllowed ? mapZoom : 1;
+                    style.centreX = mapCentreX;
+                    style.centreZ = mapCentreZ;
+                    mapDrawnThisFrame = true;
                     SDL_FRect mapRect{ static_cast<float>(mapX), static_cast<float>(panelY),
                                        static_cast<float>(mapW), static_cast<float>(mapH) };
                     // The cells to show come already worked out, with the Auto
                     // Mapper taken into account (CreatureSight::MapReveal).
-                    ALTEngine::Renderer::DrawMinimap(renderer, *level, mapRect,
+                    mapDrawnRect = ALTEngine::Renderer::DrawMinimap(renderer, *level, mapRect,
                                                      playerGridX, playerGridZ, playerYaw, style,
                                                      minimapVisited);
 
@@ -950,6 +1098,15 @@ namespace ALTEngine::Screens
                                      modelX, panelY + mapH + gap, modelW, modelHeight, scale, rotationAngle);
                     notAvailableY = panelY + mapH + gap + modelHeight + gap;
                     statusCentreX = mapX + mapW / 2;
+                    // The map's keys, under it beside the model.
+                    if (mapZoomAllowed)
+                    {
+                        const std::string keys = ALTEngine::Bootstrap::Tr(
+                            mapMode ? ALTEngine::Bootstrap::StringId::AutoMapperZoomKeys
+                                    : ALTEngine::Bootstrap::StringId::AutoMapperZoomEnter, language);
+                        DrawBitmapText(renderer, keys, mapX, panelY + mapH + gap, scale,
+                                       mapMode ? COLOR_CURSOR : COLOR_STATUS);
+                    }
                 }
                 else
                 {
@@ -1015,6 +1172,8 @@ namespace ALTEngine::Screens
                 }
             }
 
+            mapWasDrawn = mapDrawnThisFrame;
+            mapDrawnThisFrame = false;
             SDL_RenderPresent(renderer);
         }
 

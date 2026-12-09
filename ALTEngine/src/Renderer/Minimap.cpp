@@ -290,14 +290,39 @@ namespace ALTEngine::Renderer
         }
         SDL_SetTextureAlphaMod(cached, style.alpha);
 
-        SDL_FRect blit{ originX, originY, drawW, drawH };
-        SDL_RenderTexture(renderer, cached, nullptr, &blit);
+        // ZOOMED (OURS, Modern: Auto Mapper Zoom): the same box shows a part of
+        // the level, `zoom` times larger. The part is a whole number of cells
+        // round the centre asked for, kept inside the level.
+        const int zoom = std::max(1, style.zoom);
+        float viewLeft = 0.0f, viewTop = 0.0f;
+        float viewCell = cell;
+        if (zoom > 1)
+        {
+            viewCell = cell * static_cast<float>(zoom);
+            const float cellsWide = drawW / viewCell;
+            const float cellsHigh = drawH / viewCell;
+            viewLeft = std::clamp(style.centreX - cellsWide * 0.5f, 0.0f, static_cast<float>(gridW) - cellsWide);
+            viewTop = std::clamp(style.centreZ - cellsHigh * 0.5f, 0.0f, static_cast<float>(gridH) - cellsHigh);
+            const SDL_FRect source{ viewLeft, viewTop, cellsWide, cellsHigh };
+            SDL_FRect blit{ originX, originY, drawW, drawH };
+            SDL_RenderTexture(renderer, cached, &source, &blit);
+        }
+        else
+        {
+            SDL_FRect blit{ originX, originY, drawW, drawH };
+            SDL_RenderTexture(renderer, cached, nullptr, &blit);
+        }
         SDL_SetTextureAlphaMod(cached, 255);
 
         if (style.drawPlayer)
         {
-            float px = originX + playerGridX * cell;
-            float pz = originY + playerGridZ * cell;
+            // Kept inside the map's box when zoomed: the player may be outside
+            // the part shown.
+            const SDL_Rect clip{ static_cast<int>(originX), static_cast<int>(originY),
+                                 static_cast<int>(drawW), static_cast<int>(drawH) };
+            if (zoom > 1) { SDL_SetRenderClipRect(renderer, &clip); }
+            float px = originX + (playerGridX - viewLeft) * viewCell;
+            float pz = originY + (playerGridZ - viewTop) * viewCell;
 
             // A short line for facing plus a dot for position - readable at any
             // map scale, unlike a triangle that vanishes on a big level.
@@ -311,6 +336,7 @@ namespace ALTEngine::Renderer
             float dot = std::max(cell, 2.0f);
             SDL_FRect marker{ px - dot * 0.5f, pz - dot * 0.5f, dot, dot };
             SDL_RenderFillRect(renderer, &marker);
+            if (zoom > 1) { SDL_SetRenderClipRect(renderer, nullptr); }
         }
 
         if (style.drawBorder)

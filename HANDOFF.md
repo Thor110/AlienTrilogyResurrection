@@ -1,7 +1,7 @@
 # Handoff
 
 Where ALTEngine stands, how the work is done, and what is open - for picking the project up in a new session.
-Last updated after ALTEngine-update-213 (9 December 2026). Version 1.0.0 is with testers on Discord; the repository is on
+Last updated after ALTEngine-update-214-343 (9 December 2026). Version 1.0.0 is with testers on Discord; the repository is on
 1.0.1.
 
 ## Sieve is optional (Edward, round 324: a standing rule)
@@ -38,7 +38,7 @@ so in a comment marked `OURS`. The Modern options are the deliberate departures,
   decline it in one line. Each zip holds every file changed against `origin/main` (including new files), and the
   message says which files were deleted, if any. Number them on from the last (the last was zip200). **From now on they're named `ALTEngine-update-NNN-RRR.zip`** (RRR the round's number, WoWEngine's update, since
 round 321; SIEVE-UPDATES.md is the shared log)
-  (the last was ALTEngine-update-213-341), as the other two projects' are `WoWEngine-update-NNN.zip` and
+  (the last was ALTEngine-update-214-343), as the other two projects' are `WoWEngine-update-NNN.zip` and
   `Potentia-update-NNN.zip` (Edward, 30 November 2026): the numbers are to go into each project's version manifest,
   tying saves, records and builds to the update they came from.
   The command used: `(git diff --name-only --diff-filter=d origin/main; git ls-files --others --exclude-standard) | sort -u | zip -q ALTEngine-update-NNN-RRR.zip -@`
@@ -167,7 +167,7 @@ Stages, in order. 1-4 are global (they suit the original too, and ALTViewer's pa
   below); unconfirmed against the original.
 - Older: the remaining guesses, rendering and tidy-up items in `Notes/engine-remaining-work.md`.
 
-## Recent work (zips 186-213)
+## Recent work (zips 186-214)
 
 - 186-188: L381's lift platform corners (stage 5, double-sided marker) and the 22 see-through floors put into
   one pattern (ovals left, left, right, left, right, right by column).
@@ -194,4 +194,6 @@ Stages, in order. 1-4 are global (they suit the original too, and ALTViewer's pa
   stopped at a level's end; explosions in front; the grenade's heading; flame and impact sounds; spark
   colours; Night Vision in the menu. L381's eight shafts without lifts explained. Ideas noted only
   (Notes/tester-ideas.md).
+- 214: the bug lists' last items read from the executable (pickup heights, spark colours, splat tints); the
+  Modern option Auto Mapper Zoom.
 

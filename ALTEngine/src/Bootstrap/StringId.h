@@ -193,6 +193,11 @@ namespace ALTEngine::Bootstrap
         DescPaddingTrim,
         AllTestingOptions,
         DescAllTestingOptions,
+        // Modern: Auto Mapper Zoom, and the pause map's line of keys. OURS.
+        AutoMapperZoom,
+        DescAutoMapperZoom,
+        AutoMapperZoomEnter,
+        AutoMapperZoomKeys,
 
 
         // The original game's own text, extracted from LANGUAGE/*.BIN. The

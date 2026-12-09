@@ -120,6 +120,14 @@ namespace ALTEngine::Renderer
         // 0-255. The live HUD version wants to be readable without hiding the
         // world behind it.
         Uint8 alpha = 255;
+
+        // OURS (Modern: Auto Mapper Zoom). 1 shows the whole level; above it
+        // the map is that many times larger in the same box, which then shows
+        // the part of the level round (centreX, centreZ), in cells, held
+        // inside the level's edges.
+        int zoom = 1;
+        float centreX = 0.0f;
+        float centreZ = 0.0f;
     };
 
     // Draws the map into `dest`, letterboxed to preserve the level's aspect

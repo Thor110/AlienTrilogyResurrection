@@ -12,6 +12,15 @@ options (Options > Modern) are the deliberate departures, each one off until you
 
 Everything since 1.0.0 (the build sent to testers on 22 November 2026).
 
+### New Modern option
+
+- **Auto Mapper Zoom** (Options > Modern, off until turned on). The weapon menu's map can be made larger and
+  moved about, as the Saturn's and PlayStation's can. With the map showing, the mouse wheel over it changes
+  its size up to eight times, keeping what the pointer is on in place, and holding the left button on it
+  drags it about. Or press Enter on Auto Mapper: the arrows then move the map, + and - (or Page Up and Page
+  Down) change its size, and Enter or Escape gives the keys back to the menu. The DOS original shows the whole level at
+  one size, which is what you get with the option off.
+
 ### Fixed
 
 From two testers' lists (December 2026; BUG-REPORTS.md, 12):
@@ -35,8 +44,8 @@ From two testers' lists (December 2026; BUG-REPORTS.md, 12):
 - **A grenade points the way it was fired**; it faced one way on the map whatever way it flew.
 - **The flamethrower** no longer makes a bullet's ricochet sound and puff where its flame meets a wall.
 - **A round's impact is heard from where it struck**, fading with distance.
-- **Sparks have their colours**: pale yellow off a wall or floor, teal and green off the two liquids. They
-  were white.
+- **Sparks have their colours**: pale yellow off a wall or floor, teal and green off the two liquids, each a
+  shade down as it dies. They were white.
 - **The weapon menu's second entry reads "Night Vision"** when you carry goggles and no lamp, and from the
   thirteenth level on when you carry neither, as in the original. It always read "Shoulder Lamp".
 

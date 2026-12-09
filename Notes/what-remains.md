@@ -1528,3 +1528,17 @@ Open from the lists:
   whose addresses are 0xb0 to 0xd0 higher than the decompile's.
 - The ideas: Notes/tester-ideas.md, ideas only.
 
+## ALTEngine-update-214-343: the bug lists closed off, and the Auto Mapper's zoom (1.0.1)
+
+- **Read from the executable:** the pickups' height table (0xacde8: 64 throughout, 96 for type 20 - the port's
+  already); a fragment's colour (FUN_0004ecdc on the index when its life is under 9: x 255 / 256, one index
+  down - now drawn); the three blood splat tables (0xad20c, 0xad2b8, 0xad364: the same frames, a tint at +0xa8
+  of green, red and white, which the DOS fill was found earlier not to use).
+- **Auto Mapper Zoom** (Modern, value 13; 12 stays unused). `MinimapStyle::zoom`, `centreX`, `centreZ`
+  (Renderer/Minimap): the same box shows part of the level, larger. The pause menu's map mode
+  (PauseMenuScreen.cpp, `mapMode`) is entered with Enter on the Auto Mapper while its map shows. The live
+  minimap is not zoomed. The mouse works without map mode: the wheel over the map sizes it round the cell
+  under the pointer and the left button drags it (`mapDrawnRect` is the rectangle DrawMinimap returned,
+  `mapDragging` the hold; events go through SDL_ConvertEventToRenderCoordinates first). Its three strings are after the Testing ones in StringId.h and Strings_English.h.
+- Left open in BUG-REPORTS.md, 12: 1, 4, 16, 22-23 and 24 want detail from the testers; 21 is level data.
+

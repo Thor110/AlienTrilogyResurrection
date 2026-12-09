@@ -6297,19 +6297,22 @@ namespace ALTEngine::Screens
                             spark.halfHeight = originalPixel;
                             // In one flat colour, a palette index by what the
                             // round struck (+0x1a: 0x56 a wall or floor, 0x68
-                            // the liquid of attribute 9, 0x47 attribute 8's).
-                            // They were drawn white (testers: "sparks seem the
-                            // wrong colour"). The colours are those indices
-                            // read from SPRITES.PAL; that it is the palette in
-                            // use here is inferred, not traced. (The original
-                            // also changes the index for a fragment's last
-                            // eight ticks, by an amount the decompile does not
-                            // show: left out.)
-                            static constexpr uint8_t SPARK_RGB[3][3] = {
-                                { 252, 228, 112 }, { 92, 156, 156 }, { 152, 228, 84 },
+                            // the liquid of attribute 9, 0x47 attribute 8's),
+                            // and one index down for its last eight ticks
+                            // (FUN_0002d1b4 passes the index through
+                            // FUN_0004ecdc when +0x1c is under 9, which here
+                            // always comes to x 255 / 256). They were drawn
+                            // white (testers: "sparks seem the wrong colour").
+                            // The colours are those indices read from
+                            // SPRITES.PAL; that it is the palette in use here
+                            // is inferred, not traced.
+                            static constexpr uint8_t SPARK_RGB[3][2][3] = {
+                                { { 252, 228, 112 }, { 252, 212, 0 } },
+                                { { 92, 156, 156 }, { 72, 40, 12 } },
+                                { { 152, 228, 84 }, { 220, 188, 120 } },
                             };
                             const int sparkKind = particle.variant >= 0 && particle.variant < 3 ? particle.variant : 0;
-                            const uint8_t* rgb = SPARK_RGB[sparkKind];
+                            const uint8_t* rgb = SPARK_RGB[sparkKind][particle.life < 9 ? 1 : 0];
                             spark.r = rgb[0] / 255.0f; spark.g = rgb[1] / 255.0f; spark.b = rgb[2] / 255.0f;
                         }
                         else if (P::IsVentParticle(particle.type))

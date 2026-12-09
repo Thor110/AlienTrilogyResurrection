@@ -305,11 +305,11 @@ decompile was made from); see HANDOFF.md, "Reading the executable".
 | 2 | Shotgun kills a warrior in 3, not 4 | Damage and health match. The default difficulty did not: the original starts on Raging Terror (4 shots), the port on Acid Reign (3) | fixed (default) |
 | 3 | Hugger does not fall off, hurts for ever | The crawl was restarted on the pass it finished, so its end was never seen and the creature never let go. Also held twice too long | fixed |
 | 4 | Sounds seem off (knows the console versions) | Nothing specific to check | needs examples |
-| 5 | Sparks the wrong colour | Drawn white; the original colours them by what was struck | fixed (colours read from SPRITES.PAL, inferred to be the palette in use) |
+| 5 | Sparks the wrong colour | Drawn white; the original colours them by what was struck | fixed, with the index one lower for a fragment's last eight ticks (colours read from SPRITES.PAL, inferred to be the palette in use) |
 | 6 | Sounds at full volume whatever the range | As the original's formula has it: a creature's sound is full to about 4 squares and never under 70% (slider 8). Lifts, doors and vents do fall away. A round's impact was at one volume | impact fixed; the rest matches. The original also pans left and right, which the port does not |
 | 7 | Tracker plays with no enemies in range | The click on an empty dish is the original's. But a creature that had stopped moving kept its blip and the contact tone | fixed |
 | 8 | Music after the level and in the briefing | The original stops it at the level's end | fixed |
-| 9 | Acid splash grey, not green | The drops match: green for aliens, red for people, grey-white for a synthetic. The splat where a drop lands is one grey puff for all three in the port; the original has a task for each | open: needs the three splat tasks read (0x428e8, 0x42940, 0x42998) |
+| 9 | Acid splash grey, not green | The drops match: green for aliens, red for people, grey-white for a synthetic. The splat where a drop lands is one grey puff for all three in the port; the original has a task for each | matches DOS as traced: the three splat tables do carry a tint (green, red, white at +0xa8), but the DOS fill routine was found earlier not to use it. Tinting it would be a Modern option (Notes/tester-ideas.md) |
 | 10 | Locker's explosion behind the model | The original orders an effect 0x200 nearer than it is | fixed |
 | 11 | Pistol cannot hit huggers very close | As the original: the round leaves 0x60 under the eye and passes over a hugger at your feet; no aim help exists. The port hits slightly more often than DOS | matches |
 | 12, 17 | Grenade flies sideways | Its model had no heading | fixed; the turn's direction to be checked on screen |
@@ -319,7 +319,7 @@ decompile was made from); see HANDOFF.md, "Reading the executable".
 | 16 | Synthetic shakes wildly when firing | Its firing animation is three frames, one tick each, of different widths and offsets, drawn as the original's data has them | no fault found; may only show more at the port's frame rate |
 | 18 | Burst colonist stays on the tracker | The wrong state was given to the tracker's test | fixed |
 | 19 | No acid damage on bodies | Matches, on Raging Terror and Xenomania; none on Acid Reign in the original either. The port's default was Acid Reign | fixed (default) |
-| 20 | Medikit sunk in the floor, queen level | The pickups stand where the original puts them (floor + a height by type); only type 20's height is known to differ from 64 in the port's table | open: the original's table at 0xacde8 to be read for types 0x11, 0x15 |
+| 20 | Medikit sunk in the floor, queen level | The pickups stand where the original puts them (floor + a height by type); only type 20's height is known to differ from 64 in the port's table | matches: the original's table (0xacde8) is 64 for every type but 20, as the port's is, and the floors under the level's health pickups are the drawn ones |
 | 21 | Hugger stuck in a wall, second prison level | L212's object 44, a curtain in a wall cell (68,62), holds a hugger; if its first step is blocked it stays in the wall, in both | level data; a level fix if wanted |
 | 22, 23 | Pistol has no slow shots when out of everything, unless already in hand | The rule matches the original and a test of it gives the slow shots after an automatic switch | not reproduced; needs the steps |
 | 24 | Chest burster stuck in a wall, "level with bricks" | No burster starts in a wall cell in any level's data | needs the level |

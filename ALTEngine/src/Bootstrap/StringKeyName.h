@@ -156,6 +156,10 @@ namespace ALTEngine::Bootstrap
         case StringId::SaveAnywhere: return "SaveAnywhere";
         case StringId::DescSaveAnywhere: return "DescSaveAnywhere";
         case StringId::LevelTimer: return "LevelTimer";
+        case StringId::AutoMapperZoom: return "AutoMapperZoom";
+        case StringId::DescAutoMapperZoom: return "DescAutoMapperZoom";
+        case StringId::AutoMapperZoomEnter: return "AutoMapperZoomEnter";
+        case StringId::AutoMapperZoomKeys: return "AutoMapperZoomKeys";
         case StringId::DescLevelTimer: return "DescLevelTimer";
         case StringId::AssessmentTime: return "AssessmentTime";
         case StringId::AssessmentRun: return "AssessmentRun";
@@ -505,6 +509,10 @@ namespace ALTEngine::Bootstrap
         if (name == "SaveAnywhere") { return StringId::SaveAnywhere; }
         if (name == "DescSaveAnywhere") { return StringId::DescSaveAnywhere; }
         if (name == "LevelTimer") { return StringId::LevelTimer; }
+        if (name == "AutoMapperZoom") { return StringId::AutoMapperZoom; }
+        if (name == "DescAutoMapperZoom") { return StringId::DescAutoMapperZoom; }
+        if (name == "AutoMapperZoomEnter") { return StringId::AutoMapperZoomEnter; }
+        if (name == "AutoMapperZoomKeys") { return StringId::AutoMapperZoomKeys; }
         if (name == "DescLevelTimer") { return StringId::DescLevelTimer; }
         if (name == "AssessmentTime") { return StringId::AssessmentTime; }
         if (name == "AssessmentRun") { return StringId::AssessmentRun; }

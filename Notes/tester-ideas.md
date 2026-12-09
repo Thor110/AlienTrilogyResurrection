@@ -31,5 +31,8 @@ He also offered to make such changes himself if there were an editor.
 
 - **Night vision as its own entry in the weapon menu**, as the PlayStation version has (the DOS original shares
   one entry between the lamp and the goggles; BUG-REPORTS.md, 12, item 29).
-- **The Auto Mapper zooms and moves about**, as on the Saturn and PlayStation.
+- **The Auto Mapper zooms and moves about**, as on the Saturn and PlayStation. BUILT (update 214): Modern >
+  Auto Mapper Zoom.
+- **Blood splats tinted by kind** (green, red, white): the original's tables hold the tints, its DOS draw does
+  not use them (BUG-REPORTS.md, 12, item 9).
 - **Barred gates that are door models drawn see-through** (L232's; the original draws them solid).

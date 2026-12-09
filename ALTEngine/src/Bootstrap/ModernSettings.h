@@ -88,6 +88,13 @@ namespace ALTEngine::Bootstrap
         // ran, so pauses and loading are left out. OURS.
         LevelTimer,
 
+        // The pause menu's map can be made larger and moved about, as the
+        // Saturn's and PlayStation's can: Enter on the Auto Mapper, then the
+        // arrows move it and + and - (or the wheel) change its size. The DOS
+        // original shows the whole level at one size. OURS. (13: 12 was Pause
+        // Weapon Select, removed - see below.)
+        AutoMapperZoom = 13,
+
         // New features go at the END of this list: a network game sends the
         // host's choices as a bit per value (SessionRules). (Pause Weapon
         // Select was the last, value 12: removed in zip 171, the original's
@@ -137,6 +144,7 @@ namespace ALTEngine::Bootstrap
             ModernFeature::FasterXenomorphs,
             ModernFeature::SaveAnywhere,
             ModernFeature::LevelTimer,
+            ModernFeature::AutoMapperZoom,
         };
 
         static constexpr NetworkRule NetworkRuleFor(ModernFeature feature)
@@ -148,6 +156,7 @@ namespace ALTEngine::Bootstrap
             case ModernFeature::SkipEndLevelScreen:
             case ModernFeature::LevelSelect:
             case ModernFeature::LevelTimer:
+            case ModernFeature::AutoMapperZoom:
                 return NetworkRule::Local;
             case ModernFeature::EnableCheats:
             case ModernFeature::PlayerJumping:
@@ -291,6 +300,7 @@ namespace ALTEngine::Bootstrap
             case ModernFeature::FasterXenomorphs: return "Faster Xenomorphs";
             case ModernFeature::SaveAnywhere: return "Save Anywhere";
             case ModernFeature::LevelTimer: return "Level Timer";
+            case ModernFeature::AutoMapperZoom: return "Auto Mapper Zoom";
             }
             return "";
         }
@@ -310,6 +320,7 @@ namespace ALTEngine::Bootstrap
             case ModernFeature::FasterXenomorphs: return "ModernFasterXenomorphs";
             case ModernFeature::SaveAnywhere: return "ModernSaveAnywhere";
             case ModernFeature::LevelTimer: return "ModernLevelTimer";
+            case ModernFeature::AutoMapperZoom: return "ModernAutoMapperZoom";
             }
             return "ModernUnknown";
         }

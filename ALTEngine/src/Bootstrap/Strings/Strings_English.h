@@ -178,6 +178,10 @@ namespace ALTEngine::Bootstrap
             "From the next start: level bytes the game never reads are taken out, about 10% (Off restores them)",
             "All Testing Options",
             "Turns every testing option on or off at once",
+            "Auto Mapper Zoom",
+            "The pause menu's map can be made larger and moved about, with the mouse or Enter on the Auto Mapper",
+            "WHEEL: SIZE   DRAG: MOVE   ENTER: KEYS",
+            "ARROWS: MOVE   + -: SIZE   ENTER: BACK",
         };
         return table;
     }
