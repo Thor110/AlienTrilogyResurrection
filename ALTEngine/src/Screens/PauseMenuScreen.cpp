@@ -12,6 +12,8 @@
 #include "../Bootstrap/AppWindow.h"
 #include "../Bootstrap/Font8x8.h"
 #include "../Formats/MissionText.h"
+#include "../Formats/LevelOrder.h"
+#include "../Formats/ModelIndices.h"
 #include "../Menu/MenuController.h"
 #include "../Menu/MenuNavigation.h"
 #include "../Renderer/ModelRenderer.h"
@@ -362,6 +364,30 @@ namespace ALTEngine::Screens
         }
 
         MenuNode root = BuildPauseMenuTree(language);
+        // THE SECOND ENTRY IS THE LAMP OR THE GOGGLES (FUN_000432fc, entry 1):
+        // "Shoulder Lamp" while a lamp is carried; else "Night Vision" while
+        // goggles are; and with neither, by the level - the lamp's name on the
+        // first twelve (0xb0ca8 < 0xc), the goggles' from there on. The port
+        // always said Shoulder Lamp (testers: "it never says night vision").
+        // Only what is shown changes: the entry's own label is what the code
+        // below knows it by.
+        {
+            std::string levelDigits;
+            for (char c : missionLevelCode) { if (c >= '0' && c <= '9') { levelDigits += c; } }
+            const int levelNumber = ALTEngine::Formats::OriginalLevelNumber(levelDigits);
+            const bool goggles = inventoryIn.shoulderLamps > 0 ? false
+                               : inventoryIn.nightVisionGoggles > 0 ? true
+                               : levelNumber >= 0x0c;
+            if (goggles)
+            {
+                for (MenuNode& child : root.children)
+                {
+                    if (child.label != "Shoulder Lamp") { continue; }
+                    child.stringId = static_cast<int>(ALTEngine::Bootstrap::StringId::GsNightVision);
+                    child.modelIndex = ALTEngine::Formats::ModelIndices::PickMod::NightVisionGoggles;
+                }
+            }
+        }
 
         // Cheats are opt-in. The list is built into the tree unconditionally and
         // added or removed here, so the state is re-evaluated whenever this runs

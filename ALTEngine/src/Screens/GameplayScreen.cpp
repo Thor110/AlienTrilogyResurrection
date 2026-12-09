@@ -75,6 +75,10 @@
 
 namespace
 {
+    // The grenade's heading is minus the view's yaw in the original's angle
+    // (FUN_0002c4e0); this is that sign in the port's.
+    constexpr int GRENADE_YAW_SIGN = -1;
+
     // Run Mode's latch, kept from one level to the next (GameplayScreen::Run).
     bool runModeLatch = false;
 }
@@ -477,6 +481,10 @@ namespace ALTEngine::Screens
             int life = 0x40;     // +0x1c
             bool charge = true;  // a seismic charge, or else a grenade
             int spin = 0;        // +0x10: a charge's first angle, +0x20 each tick it is drawn
+            // +0x12: a grenade's heading, set once as it is launched to minus
+            // the view's yaw (FUN_0002c4e0), so its model points the way it was
+            // fired whichever way that is. A charge's is 0.
+            int yaw = 0;
             int triggerLatch = 0;  // +0x1f: the cell trigger it last set off (FUN_000414f0)
             // Another player's, seen here (Net::Throw): it flies and bursts,
             // but harms nothing - that is done on the thrower's machine.
@@ -498,6 +506,10 @@ namespace ALTEngine::Screens
         // Switch objects that need their mesh swapped as their state changes.
         // placedIndex -> crate record index, plus the family's base mesh.
         struct SwitchVisual { size_t placedIndex; size_t crateIndex; int familyBase; };
+        // Every object with a model, by its cell, for the lifts (below).
+        struct StandingObject { size_t placedIndex; size_t crateIndex; int cellX; int cellZ; };
+        std::vector<StandingObject> standingObjects;
+        bool liftRidersSettled = false;
         std::vector<SwitchVisual> switchVisuals;
         int switchBlinkTicks = 0;
         bool switchBlinkPhase = false;
@@ -1395,6 +1407,7 @@ namespace ALTEngine::Screens
                             placed.cacheKey = { ALTEngine::Renderer::ModelCatalog::LevelObject,
                                                 ALTEngine::Formats::ModelIndices::Obj3D::StasisPodCover };
                         }
+                        standingObjects.push_back({ placedObjects.size(), ci, static_cast<int>(crate.x), static_cast<int>(crate.y) });
                         placedObjects.push_back(placed);
                         // A cryopod's cover tips open once activated (0x37bb0).
                         if (crate.type == CRYOPOD_OBJECT_TYPE)
@@ -2515,6 +2528,14 @@ namespace ALTEngine::Screens
                         thrown.x = e.thrown.x; thrown.y = e.thrown.y; thrown.z = e.thrown.z;
                         thrown.vx = e.thrown.vx; thrown.vy = e.thrown.vy; thrown.vz = e.thrown.vz;
                         thrown.bounce = thrown.charge ? 8 : 0x10;
+                        // Its heading, from the way it flies (the thrower's
+                        // view yaw is not sent).
+                        if (!thrown.charge && (thrown.vx != 0.0f || thrown.vz != 0.0f))
+                        {
+                            const int flightYaw = static_cast<int>(std::lround(
+                                std::atan2(thrown.vx, -thrown.vz) * (ALTEngine::Screens::PlayerCamera::ANGLE_UNITS / 6.28318530718f)));
+                            thrown.yaw = (GRENADE_YAW_SIGN * flightYaw) & ALTEngine::Screens::PlayerCamera::ANGLE_MASK;
+                        }
                         thrown.life = thrown.charge ? 0x40 : 0x30;
                         thrown.remote = true;
                         playerExplosives.push_back(thrown);
@@ -3803,6 +3824,7 @@ namespace ALTEngine::Screens
                         e.vy = static_cast<float>(speed) * ps + 0x18 * pc;
                         e.bounce = charge ? 8 : 0x10;
                         e.life = charge ? 0x40 : 0x30;
+                        e.yaw = charge ? 0 : (GRENADE_YAW_SIGN * playerCam.viewYaw) & PC::ANGLE_MASK;
                         playerExplosives.push_back(e);
                         // The others see it thrown.
                         if (session && session->Connected())
@@ -4597,10 +4619,17 @@ namespace ALTEngine::Screens
                             // Moving sets the velocity flag; attacking and dying
                             // clear it. Nothing else touches it, so a creature's
                             // blip follows its own move/attack rhythm.
-                            if (enemy.x != enemy.lastX || enemy.z != enemy.lastZ)
-                            {
-                                enemy.velocityActive = true;
-                            }
+                            //
+                            // FUN_0003a008 shows a creature only while its speed
+                            // words (+0x30/+0x32/+0x34) are not zero at that
+                            // moment. The flag was set on any move and cleared
+                            // only by an attack, so one that had walked and then
+                            // stood still kept its blip, and the dish its
+                            // contact tone, with nothing moving (testers: "the
+                            // motion tracker plays after there are no enemies
+                            // in range").
+                            enemy.velocityActive = enemy.x != enemy.lastX || enemy.z != enemy.lastZ
+                                || enemy.vy != 0.0f;
                             enemy.lastX = enemy.x;
                             enemy.lastZ = enemy.z;
 
@@ -4752,17 +4781,36 @@ namespace ALTEngine::Screens
                                 }
                                 return !coopHost || enemy.netTarget == hugSlot;
                             };
+                            // THE CRAWL'S END, before anything else. When it has
+                            // slid all the way off (+0x10 == 2) its creature is
+                            // told (overlayFinished), and lands and dies on its
+                            // next tick (Enemies.h).
+                            //
+                            // This used to be read at the END of this block,
+                            // after the line below that starts a crawl whenever a
+                            // creature is pouncing and none is running. On the
+                            // pass the crawl finished, that line saw a pouncing
+                            // creature and no crawl, and started a new one - so
+                            // the end was never seen, the creature was never
+                            // let go, and the hug drained 1 every cooldown for
+                            // good (testers, 1.0.0: "it does not fall off fully
+                            // and does damage forever"; a save loaded mid-level
+                            // cleared it).
+                            if (faceHug.Finished())
+                            {
+                                for (auto& enemy : enemies)
+                                {
+                                    if (enemy.pouncing && onUs(enemy)) { enemy.overlayFinished = true; }
+                                }
+                                faceHug.Clear();
+                            }
                             bool anyPouncing = false;
                             for (const auto& enemy : enemies)
                             {
                                 // One whose crawl has already slid off is only
                                 // waiting for a free cell to land in (Enemies.h,
                                 // the landing's retry): it does not start the
-                                // crawl again. It did - about one hug in four,
-                                // whenever the first cell drawn was the
-                                // player's own - and the crawl then climbed back
-                                // onto the face and stayed there, with no
-                                // creature left to let go of it.
+                                // crawl again.
                                 if (enemy.pouncing && onUs(enemy) && !enemy.overlayFinished) { anyPouncing = true; break; }
                             }
                             if (anyPouncing && !faceHug.Active()) { faceHug.Begin(); }
@@ -4775,8 +4823,12 @@ namespace ALTEngine::Screens
                             // 1 straight off health (FUN_0003e3e4(1, cause 4) -
                             // armour no help, the damage cooldown spacing it),
                             // until its 0x40 count lets go; then the crawl slides
-                            // off, and the creature dies when it is all the way
-                            // off. Without the crawl's art (FINGERS.B16 missing)
+                            // off, still draining (0x30a6f-0x30a7e), and when it
+                            // is all the way off the creature is put down beside
+                            // the player, dies (FUN_00030b04) and is handed back
+                            // to the common task (0x30a3b), whose dead state
+                            // leaves its acid like any other body's. Read from
+                            // the routine itself, December 2026. Without the crawl's art (FINGERS.B16 missing)
                             // the count alone ends it.
                             // (A co-operative guest's creatures are the host's,
                             // without its count: the guest keeps its own.)
@@ -4789,6 +4841,19 @@ namespace ALTEngine::Screens
                                     : enemy.pounceTicks > 0;
                                 if (holding)
                                 {
+                                    // The count comes down on EVERY pass: the
+                                    // hug's task has no alternate-pass test
+                                    // (0x30925-0x30ab4: count - 1, the crawl,
+                                    // the drain, and at 0 the crawl is told to
+                                    // let go). It was counted on the creatures'
+                                    // alternate pass, so a hug held on for 128
+                                    // passes, not 64, and drained three times,
+                                    // not twice.
+                                    if (!coopGuest && --enemy.pounceTicks == 0)
+                                    {
+                                        faceHug.LetGo();
+                                        if (!faceHug.Ready()) { enemy.overlayFinished = true; }
+                                    }
                                     hudState.ApplyHealthDamage(1, ALTEngine::Screens::GameOverSequence::CAUSE_ENEMY_ATTACK);
                                     checkPlayerDeath();
                                 }
@@ -4806,19 +4871,16 @@ namespace ALTEngine::Screens
                                     }
                                 }
                             }
-                            if (faceHug.Finished())
-                            {
-                                for (auto& enemy : enemies)
-                                {
-                                    if (enemy.pouncing && onUs(enemy)) { enemy.overlayFinished = true; }
-                                }
-                            }
                             if (coopHost && halfPass)
                             {
                                 for (auto& enemy : enemies)
                                 {
                                     if (!enemy.pouncing || onUs(enemy)) { enemy.netHugTicks = 0; continue; }
-                                    if (++enemy.netHugTicks >= ALTEngine::Screens::FaceHugOverlay::DurationTicks())
+                                    // (Counted here on the alternate pass: the
+                                    // hold is 0x40 passes, half as many of these.)
+                                    namespace FH = ALTEngine::Screens;
+                                    if (++enemy.netHugTicks >= FH::FaceHugOverlay::HUG_TICKS / 2
+                                            + (FH::FaceHugOverlay::DurationTicks() - FH::FaceHugOverlay::HUG_TICKS))
                                     {
                                         enemy.overlayFinished = true;
                                     }
@@ -5184,6 +5246,11 @@ namespace ALTEngine::Screens
                             liquid = attribute == 8 || attribute == 9;
                             return floorY + (attribute == 9 ? 0x180 : attribute == 8 ? 0x100 : 0);
                         };
+                        particles.cellAttribute = [&](float x, float z) {
+                            const auto* cell = ALTEngine::Formats::CellAt(
+                                level, ToGridSpaceX(x, originX) >> 9, ToGridSpaceZ(z, originZ) >> 9);
+                            return cell ? static_cast<int>(cell->attribute) : 0;
+                        };
                         if (halfPass)
                         particles.Tick([&](float px, float py, float pz, int hitType, int hitLife,
                                            float clearX, float clearY, float clearZ, int& roundLatch) -> int {
@@ -5299,11 +5366,27 @@ namespace ALTEngine::Screens
                                 const auto* hitCell = ALTEngine::Formats::CellAt(level, gx >> 9, gz >> 9);
                                 const bool hitCeiling = hitCell
                                     && py > static_cast<float>(hitCell->ceilingHeight) * ALTEngine::Formats::WORLD_UNITS_PER_HEIGHT_UNIT;
-                                ALTEngine::Audio::SfxPlayer::PlaySlot(
-                                    P::ImpactSound(levelIdForSfx, hitCell ? hitCell->attribute : 0),
-                                    digits.c_str(), cdDirectory);
-                                explosions.Spawn(ALTEngine::Formats::ExplosionGraphics::EFFECT_IMPACT,
-                                                 clearX, clearY, clearZ, hitCeiling);
+                                // Not a flame: it only stops where it meets a
+                                // wall (the step's blocked arm, 0x2da98: type 3
+                                // has its speed zeroed and nothing more; every
+                                // other round goes on to its fragments and its
+                                // sound). It made a round's ricochet sound and
+                                // puff, twice a pull (testers: "the
+                                // flamethrower makes sparks on the wall and
+                                // bullet hit sounds").
+                                if (hitType != P::TYPE_FLAME)
+                                {
+                                    // From where it struck, fading with the
+                                    // distance (FUN_00040c38 with the round's
+                                    // place and mode 0, 0x2db01-0x2db07); it was
+                                    // played at one volume wherever it landed.
+                                    ALTEngine::Audio::SfxPlayer::PlaySlotAtVolume(
+                                        P::ImpactSound(levelIdForSfx, hitCell ? hitCell->attribute : 0),
+                                        ALTEngine::Audio::SfxPlayer::DistanceVolume(0, px - camera.x, pz - camera.z),
+                                        digits.c_str(), cdDirectory);
+                                    explosions.Spawn(ALTEngine::Formats::ExplosionGraphics::EFFECT_IMPACT,
+                                                     clearX, clearY, clearZ, hitCeiling);
+                                }
                                 return 1;
                             }
 
@@ -5586,6 +5669,24 @@ namespace ALTEngine::Screens
                                         const int damage = (enemy.type == ALTEngine::Game::Blast::IMMUNE_CREATURE_TYPE)
                                             ? EXPLOSIVE_HIT_DAMAGE * 2 : enemy.health;
                                         if (!e.remote) { damageCreature(enemy, damage); }
+                                        // Killed by the explosive itself, a
+                                        // creature leaves no body: FUN_0002a628
+                                        // hands FUN_000313b0 a flag for these
+                                        // projectiles that sets +0x6c bit 0x20 on
+                                        // the death of types 2-6, 8, 9 and
+                                        // 0xb-0xe, and the dying arm of their task
+                                        // frees one so marked on its next tick -
+                                        // no death frames, no body, so no acid and
+                                        // nothing to come back on Xenomania. (One
+                                        // killed by the blast's rings does leave a
+                                        // body.) It left one.
+                                        if (!e.remote && !coopGuest && enemy.health <= 0
+                                            && ((enemy.type >= 2 && enemy.type <= 6) || enemy.type == 8 || enemy.type == 9
+                                                || (enemy.type >= 0x0b && enemy.type <= 0x0e)))
+                                        {
+                                            enemy.bodyRemoved = true;
+                                            enemy.revivesWhenFar = false;
+                                        }
                                         const int blood = PCol::BloodTypeForCreature(enemy.type);
                                         if (blood >= 0) { particles.SpawnBlood(blood, e.x, e.y, e.z, true); }
                                         return true;
@@ -5966,7 +6067,9 @@ namespace ALTEngine::Screens
                             // rewrites (FUN_00041e80), so it goes up and down
                             // with the platform. It stayed where the level
                             // put it.
-                            if (lifts[li].Moving() || liftResult.stopped)
+                            // (And once at the start, for a level loaded from a
+                            // save with its lifts part way.)
+                            if (lifts[li].Moving() || liftResult.stopped || !liftRidersSettled)
                             {
                                 const LF::Lift& lift = lifts[li];
                                 const int mapLength = level.header.mapLength;
@@ -5978,6 +6081,34 @@ namespace ALTEngine::Screens
                                     placedObjects[live.placedIndex].y = ALTEngine::Formats::FindFloorHeightGridSpace(level, cx * 512 + 256, cz * 512 + 256)
                                         + static_cast<float>(ALTEngine::Screens::DroppedPickups::DropHeight(live.type));
                                 }
+                            }
+                        }
+
+                        liftRidersSettled = true;
+
+                        // EVERY OBJECT STANDS ON ITS FLOOR, every pass: each
+                        // object task begins by asking the floor's height at
+                        // the object's place and taking it as its own
+                        // (0x37c2a-0x37c4a for crates and barrels; the same
+                        // at 0x37a8c, 0x37be2, 0x37d2e, 0x38125 and 0x3849d for
+                        // the rest, the switches and the cryopod). So a
+                        // lift's switch, and the crates and containers on a
+                        // lift, go up and down with it. They stood where the
+                        // level start put them, in the air or under the
+                        // platform, while still blocking their cells
+                        // (testers, 1.0.0: "the battery switch on a lift that
+                        // goes down does not move with the lift",
+                        // "containers do not move with lifts").
+                        for (const StandingObject& object : standingObjects)
+                        {
+                            if (object.placedIndex >= placedObjects.size()) { continue; }
+                            const float floorY = ALTEngine::Formats::FindFloorHeightGridSpace(
+                                level, object.cellX * 512 + 256, object.cellZ * 512 + 256);
+                            if (placedObjects[object.placedIndex].y == floorY) { continue; }
+                            placedObjects[object.placedIndex].y = floorY;
+                            for (auto& target : damageTargets)
+                            {
+                                if (target.crateIndex == static_cast<int>(object.crateIndex)) { target.y = floorY; }
                             }
                         }
 
@@ -6164,6 +6295,22 @@ namespace ALTEngine::Screens
                             // distance.
                             spark.halfWidth = originalPixel;
                             spark.halfHeight = originalPixel;
+                            // In one flat colour, a palette index by what the
+                            // round struck (+0x1a: 0x56 a wall or floor, 0x68
+                            // the liquid of attribute 9, 0x47 attribute 8's).
+                            // They were drawn white (testers: "sparks seem the
+                            // wrong colour"). The colours are those indices
+                            // read from SPRITES.PAL; that it is the palette in
+                            // use here is inferred, not traced. (The original
+                            // also changes the index for a fragment's last
+                            // eight ticks, by an amount the decompile does not
+                            // show: left out.)
+                            static constexpr uint8_t SPARK_RGB[3][3] = {
+                                { 252, 228, 112 }, { 92, 156, 156 }, { 152, 228, 84 },
+                            };
+                            const int sparkKind = particle.variant >= 0 && particle.variant < 3 ? particle.variant : 0;
+                            const uint8_t* rgb = SPARK_RGB[sparkKind];
+                            spark.r = rgb[0] / 255.0f; spark.g = rgb[1] / 255.0f; spark.b = rgb[2] / 255.0f;
                         }
                         else if (P::IsVentParticle(particle.type))
                         {
@@ -6410,6 +6557,12 @@ namespace ALTEngine::Screens
                         shell.y = e.y;
                         shell.z = e.z;
                         shell.pitchRadians = PC::ToRadians(e.spin);
+                        // A grenade points the way it was fired (FUN_0002cf14
+                        // builds its turn from +0x12). It had no heading, so it
+                        // faced one way on the map whatever way it flew
+                        // (testers: "if you turn 90 degrees it shoots
+                        // sideways").
+                        if (!e.charge) { shell.rotationRadians = PC::ToRadians(e.yaw); }
                         placedObjects.push_back(shell);
                     }
                 }
@@ -6686,6 +6839,12 @@ namespace ALTEngine::Screens
                             hudState, liveMinimap && levelReady, resupply.active && !testingNoResupply);
                         hud.SetLeftColumn(leftColumn);
                         hud.SetScale(hudSizeScale);
+                        // Once the player is dead there is no panel and no
+                        // weapon: the dead player's task (FUN_0003ee4c) only
+                        // lowers the eye, and calls neither the panels'
+                        // routine (FUN_0003e698) nor the weapon's
+                        // (FUN_0003e93c). They stayed on screen.
+                        if (!playerDead && !netRespawnPending)
                         hud.Draw(renderer, hudState, windowW, windowH,
                             [&] {
                                 weaponView.Draw(renderer,
@@ -6860,11 +7019,18 @@ namespace ALTEngine::Screens
                             c.dx = enemy.x - camera.x;
                             c.dz = enemy.z - camera.z;
                             c.type = enemy.type;
-                            c.state = enemy.state;
+                            // The colonist's state is its own task's (4 is
+                            // "burst", which FUN_0003a008 leaves off the
+                            // dish): the damage state was given, so a burst
+                            // colonist stayed on it for good.
+                            c.state = (enemy.type == 10 && enemy.state == ALTEngine::Screens::EnemyBehaviour::STATE_ACTING)
+                                ? enemy.colonist.state : enemy.state;
                             c.moving = enemy.velocityActive;
                             contacts.push_back(c);
                         }
-                        const int blips = hud.DrawTracker(renderer, contacts, camera.yaw, windowW, windowH);
+                        // (Nor the tracker, which the same routine draws.)
+                        const bool trackerShown = !playerDead && !netRespawnPending;
+                        const int blips = trackerShown ? hud.DrawTracker(renderer, contacts, camera.yaw, windowW, windowH) : 0;
                         // The pulse as each sweep comes round (FUN_0003a1d0):
                         // 0x15 for an empty dish, 0x16 when it drew a contact.
                         // Not on the player's channel: it calls FUN_00040b2c
@@ -6874,7 +7040,7 @@ namespace ALTEngine::Screens
                         // channel. Both samples run ~5 s (four clicks 1.31 s
                         // apart; the contact tone), so they play through
                         // instead of restarting on every sweep.
-                        if (hud.TakeTrackerSweep())
+                        if (trackerShown && hud.TakeTrackerSweep())
                         {
                             ALTEngine::Audio::SfxPlayer::PlaySlotAtVolume(
                                 blips < 1 ? ALTEngine::Formats::SoundIds::MOTION_TRACKER
@@ -7032,6 +7198,12 @@ namespace ALTEngine::Screens
         if (syncBackground) { SDL_DestroyTexture(syncBackground); syncBackground = nullptr; }
         ALTEngine::Audio::SfxPlayer::StopAllLoops();
         ALTEngine::Audio::MusicPlayer::SetPaused(false); // a freeze left on by a window close
+        // The level's music ends with the level: the assessment's routine
+        // (FUN_00014f44) first calls FUN_000425fc (no track, no restart), and
+        // every file read from the disc begins by stopping the CD
+        // (FUN_00057f84), so nothing plays through the assessment, the next
+        // briefing or the death film. It played on through all three.
+        ALTEngine::Audio::MusicPlayer::Stop();
         ModelRenderer::SetScreenFade(SF::State{});   // the menus' previews draw unfaded
         if (frameTexture) { SDL_DestroyTexture(frameTexture); frameTexture = nullptr; }
 

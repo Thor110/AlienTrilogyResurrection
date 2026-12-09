@@ -73,7 +73,7 @@ namespace ALTEngine::Menu
         std::string resolutionLabel; // e.g. "1920x1080" - matches one of resolutionLabels, or empty if none match
         bool vsync = true;
         ALTEngine::Bootstrap::DisplayMode displayMode = ALTEngine::Bootstrap::DisplayMode::Fullscreen;
-        ALTEngine::Bootstrap::Difficulty difficulty = ALTEngine::Bootstrap::Difficulty::AcidReign;
+        ALTEngine::Bootstrap::Difficulty difficulty = ALTEngine::Bootstrap::Difficulty::RagingTerror;
         bool cameraSwayOn = true;
         ALTEngine::Bootstrap::Language language = ALTEngine::Bootstrap::Language::English;
     };

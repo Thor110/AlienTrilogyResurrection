@@ -1,7 +1,7 @@
 # Handoff
 
 Where ALTEngine stands, how the work is done, and what is open - for picking the project up in a new session.
-Last updated after zip 200 (30 November 2026). Version 1.0.0 is with testers on Discord; the repository is on
+Last updated after ALTEngine-update-213 (9 December 2026). Version 1.0.0 is with testers on Discord; the repository is on
 1.0.1.
 
 ## Sieve is optional (Edward, round 324: a standing rule)
@@ -38,7 +38,7 @@ so in a comment marked `OURS`. The Modern options are the deliberate departures,
   decline it in one line. Each zip holds every file changed against `origin/main` (including new files), and the
   message says which files were deleted, if any. Number them on from the last (the last was zip200). **From now on they're named `ALTEngine-update-NNN-RRR.zip`** (RRR the round's number, WoWEngine's update, since
 round 321; SIEVE-UPDATES.md is the shared log)
-  (the last was ALTEngine-update-212-341), as the other two projects' are `WoWEngine-update-NNN.zip` and
+  (the last was ALTEngine-update-213-341), as the other two projects' are `WoWEngine-update-NNN.zip` and
   `Potentia-update-NNN.zip` (Edward, 30 November 2026): the numbers are to go into each project's version manifest,
   tying saves, records and builds to the update they came from.
   The command used: `(git diff --name-only --diff-filter=d origin/main; git ls-files --others --exclude-standard) | sort -u | zip -q ALTEngine-update-NNN-RRR.zip -@`
@@ -116,6 +116,12 @@ Stages, in order. 1-4 are global (they suit the original too, and ALTViewer's pa
 - **Coordinates.** Grid space = level space + (map length / 2 x 512, map width / 2 x 512); a cell is 512. On the
   minimap x runs left to right; which way z runs is not settled - Edward's "top right" on L141 was high z, his
   "bottom left" on L381 was high z too. When a place is named by the minimap, confirm it by a face number.
+- **Reading the executable.** Edward supplies TRILOGY.EXE privately (never in the repository), the build the
+  decompile was made from. It is an LE executable: the header is at the second "LE" mark, object 1 is the code,
+  base 0x10000, so an address in the decompile is that address in the code. Cut object 1 out by the header's
+  page table and `objdump -D -b binary -m i386 -M intel --adjust-vma=0x10000` reads any routine. Data addresses
+  show without their fixup (0x10ab4 is the decompile's DAT_000b0ab4). The USA disc's own copy (in T84.SHR) is
+  another build, 0xb0 to 0xd0 higher.
 - **The tasks the decompile lacks.** It holds functions only. The creatures' common task (0x34...), the hug
   (LAB_00030918) and the door, lift and player-fall tasks are labels, and are only in the disassembly.
 - **Testing without a drive or a screen** (Linux): the disc's data track copied to a folder under `/mnt` is
@@ -140,6 +146,10 @@ Stages, in order. 1-4 are global (they suit the original too, and ALTViewer's pa
 - **The face hug** (BUG-REPORTS.md, 8): whether the drain while it slides off and the body's acid match the
   original. Needs the disassembly at LAB_00030918 and the common task (LAB_000342b4); the decompile has
   neither - in Ghidra, make a function at each (F) and export again.
+- **Play-check update 213**: a face hug from start to end (about two seconds, two bites, the hugger dead
+  beside you); a switch and crates riding L141's and L154's lifts; the grenade's model in flight (which way it
+  points); the tracker beside a creature that has stopped.
+- **The testers' open items**: BUG-REPORTS.md, 12 (those marked open or needing detail).
 - **Play-check zip 197**: the egg levels, now that eggs open by themselves.
 - **Play-check zip 198**: keys 4 and 5, next weapon held, the menu refused in mid-shot; a soldier's drop on
   L212; two crates naming one pickup (L122's 37 and 40); the queen's and a colonist's first moments.
@@ -157,7 +167,7 @@ Stages, in order. 1-4 are global (they suit the original too, and ALTViewer's pa
   below); unconfirmed against the original.
 - Older: the remaining guesses, rendering and tidy-up items in `Notes/engine-remaining-work.md`.
 
-## Recent work (zips 186-199)
+## Recent work (zips 186-213)
 
 - 186-188: L381's lift platform corners (stage 5, double-sided marker) and the 22 see-through floors put into
   one pattern (ovals left, left, right, left, right, right by column).
@@ -179,4 +189,9 @@ Stages, in order. 1-4 are global (they suit the original too, and ALTViewer's pa
   nothing), objects on ramps, creatures out of crates, the colonist's and queen's first script.
 - 199: the mouse's bindings read in play (side buttons, wheel, middle button), Tab opens the weapon menu, run
   mode kept between levels.
+- 213: two testers' lists (BUG-REPORTS.md, 12). The face hug that never ended; the default difficulty; objects
+  riding lifts; the tracker's stale blips; explosive kills leaving no body; the panels gone at death; music
+  stopped at a level's end; explosions in front; the grenade's heading; flame and impact sounds; spark
+  colours; Night Vision in the menu. L381's eight shafts without lifts explained. Ideas noted only
+  (Notes/tester-ideas.md).
 

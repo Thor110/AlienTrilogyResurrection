@@ -14,6 +14,33 @@ Everything since 1.0.0 (the build sent to testers on 22 November 2026).
 
 ### Fixed
 
+From two testers' lists (December 2026; BUG-REPORTS.md, 12):
+
+- **A face hug ends.** After a hugger slid off your face it was never let go: it stayed "on" you unseen and
+  took 1 health every second or so for the rest of the level, and no other hugger could jump. Loading a save
+  cleared it. The hug also lasted twice as long as the original's and bit three times where the original
+  bites twice. It now holds for the original's time, drops beside you and dies.
+- **The game starts on Raging Terror**, the original's own default, unless you have chosen a difficulty. It
+  started on Acid Reign, on which creatures have less health (a warrior fell to three shotgun rounds, not
+  four) and their bodies leave no acid. If you never set a difficulty, yours changes with this.
+- **Objects on a lift go with it**: its switch, crates, containers and barrels. They hung in the air or sat
+  under the platform. Every object now stands on the floor under it at all times, as in the original.
+- **The motion tracker** no longer shows, or sounds for, a creature that has stopped moving, nor a colonist
+  whose chest has burst.
+- **A creature killed by a grenade or charge that strikes it** leaves no body, so no acid and, on Xenomania,
+  nothing to rise again. (One caught only by the blast still leaves a body, as in the original.)
+- **Once you are dead** the panels, the tracker and the weapon are gone from the screen.
+- **The level's music stops when the level ends**; it played on through the assessment and the next briefing.
+- **Explosions are drawn in front of what blew up**, not hidden behind it.
+- **A grenade points the way it was fired**; it faced one way on the map whatever way it flew.
+- **The flamethrower** no longer makes a bullet's ricochet sound and puff where its flame meets a wall.
+- **A round's impact is heard from where it struck**, fading with distance.
+- **Sparks have their colours**: pale yellow off a wall or floor, teal and green off the two liquids. They
+  were white.
+- **The weapon menu's second entry reads "Night Vision"** when you carry goggles and no lamp, and from the
+  thirteenth level on when you carry neither, as in the original. It always read "Shoulder Lamp".
+
+
 - **Mouse buttons can be bound, the side buttons included.** Controls > Mouse let you choose a button or the
   wheel for any action, but the game never looked at the choices: the left and right buttons fired and
   nothing else on the mouse did anything. Every binding there now works, with any button the mouse has

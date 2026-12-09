@@ -64,9 +64,14 @@ namespace ALTEngine::Bootstrap
         Difficulty Get() const
         {
             auto value = config.Get("Difficulty");
-            if (value == "RagingTerror") { return Difficulty::RagingTerror; }
+            if (value == "AcidReign") { return Difficulty::AcidReign; }
             if (value == "Xenomania") { return Difficulty::Xenomania; }
-            return Difficulty::AcidReign;
+            // Never chosen: the original's own default, 1 (FUN_000519a4 calls
+            // FUN_00013084(1) when there is no trilogy.cfg), the middle one.
+            // It was Acid Reign, on which creatures have 16 less health and
+            // their bodies leave no acid (testers: a warrior fell to three
+            // shotgun rounds, not four; no acid from bodies).
+            return Difficulty::RagingTerror;
         }
 
         void Set(Difficulty difficulty)

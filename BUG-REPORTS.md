@@ -287,3 +287,54 @@ original keeps it in one bit (0xad584, bit 1) that Caps Lock flips (0x42946) and
 **Fixed (1.0.1).** The latch is kept between levels (`runModeLatch`, `GameplayScreen.cpp`), for as long as the
 game runs. It is not kept in the settings file: the original starts with it off.
 
+---
+
+## 12. Two testers' lists (December 2026)
+
+- **Reported by:** TrialMacameau and Ryan's Bizarre Adventure, on Discord (1.0.0), through Edward
+- **Status:** below, item by item. Numbers are Ryan's; TrialMacameau's remarks on the same numbers are folded in.
+
+The task routines the decompile lacks were read this time from the executable Edward supplied (the build the
+decompile was made from); see HANDOFF.md, "Reading the executable".
+
+| No. | Report | Finding | Status |
+|---|---|---|---|
+| 0a | No face in 3.8.1 in the exit | The exit room is the level's first cells; its face is the "first cell" face the missing-faces stage has put back since 0.9.9 (L381, cell 67,0) | already fixed; a screenshot if it is still seen |
+| 0b | UI and gun should go at 0 HP | The dead player's task draws neither | fixed |
+| 1 | Aliens walk backwards | The view chosen matches the original (FUN_000314b8). A creature does slide against its drawn facing when pushed back by a hit or a death, and for up to 8 ticks while turning to a new waypoint, in the original too | not a fault found; needs the creature and the moment |
+| 2 | Shotgun kills a warrior in 3, not 4 | Damage and health match. The default difficulty did not: the original starts on Raging Terror (4 shots), the port on Acid Reign (3) | fixed (default) |
+| 3 | Hugger does not fall off, hurts for ever | The crawl was restarted on the pass it finished, so its end was never seen and the creature never let go. Also held twice too long | fixed |
+| 4 | Sounds seem off (knows the console versions) | Nothing specific to check | needs examples |
+| 5 | Sparks the wrong colour | Drawn white; the original colours them by what was struck | fixed (colours read from SPRITES.PAL, inferred to be the palette in use) |
+| 6 | Sounds at full volume whatever the range | As the original's formula has it: a creature's sound is full to about 4 squares and never under 70% (slider 8). Lifts, doors and vents do fall away. A round's impact was at one volume | impact fixed; the rest matches. The original also pans left and right, which the port does not |
+| 7 | Tracker plays with no enemies in range | The click on an empty dish is the original's. But a creature that had stopped moving kept its blip and the contact tone | fixed |
+| 8 | Music after the level and in the briefing | The original stops it at the level's end | fixed |
+| 9 | Acid splash grey, not green | The drops match: green for aliens, red for people, grey-white for a synthetic. The splat where a drop lands is one grey puff for all three in the port; the original has a task for each | open: needs the three splat tasks read (0x428e8, 0x42940, 0x42998) |
+| 10 | Locker's explosion behind the model | The original orders an effect 0x200 nearer than it is | fixed |
+| 11 | Pistol cannot hit huggers very close | As the original: the round leaves 0x60 under the eye and passes over a hugger at your feet; no aim help exists. The port hits slightly more often than DOS | matches |
+| 12, 17 | Grenade flies sideways | Its model had no heading | fixed; the turn's direction to be checked on screen |
+| 13 | Flamethrower sparks and bullet sounds on walls | A blocked flame only stops (0x2da98) | fixed |
+| 14, 28 | Switches, crates and containers do not ride lifts | Every object task takes the floor's height each pass (0x37c2a and five more) | fixed |
+| 15 | A direct explosive hit should leave no body | FUN_0002a628 marks the creature and its task frees it | fixed |
+| 16 | Synthetic shakes wildly when firing | Its firing animation is three frames, one tick each, of different widths and offsets, drawn as the original's data has them | no fault found; may only show more at the port's frame rate |
+| 18 | Burst colonist stays on the tracker | The wrong state was given to the tracker's test | fixed |
+| 19 | No acid damage on bodies | Matches, on Raging Terror and Xenomania; none on Acid Reign in the original either. The port's default was Acid Reign | fixed (default) |
+| 20 | Medikit sunk in the floor, queen level | The pickups stand where the original puts them (floor + a height by type); only type 20's height is known to differ from 64 in the port's table | open: the original's table at 0xacde8 to be read for types 0x11, 0x15 |
+| 21 | Hugger stuck in a wall, second prison level | L212's object 44, a curtain in a wall cell (68,62), holds a hugger; if its first step is blocked it stays in the wall, in both | level data; a level fix if wanted |
+| 22, 23 | Pistol has no slow shots when out of everything, unless already in hand | The rule matches the original and a test of it gives the slow shots after an automatic switch | not reproduced; needs the steps |
+| 24 | Chest burster stuck in a wall, "level with bricks" | No burster starts in a wall cell in any level's data | needs the level |
+| 25 | Sounds play too long, like lifts | The original starts the 6.6 s lift sample when a lift sets off and never cuts it, as the port does | matches |
+| 26 | Stoves should hurt (2.3.1) | L231 has no burning floor (attribute 7) in the DOS data; 2.3.2 has 92 such cells and they hurt | matches the DOS data |
+| 27 | Prison cells not see-through | Level faces with holes are drawn with them. L232's barred gate is a door model, which the original's loader draws solid | matches; a Modern option if wanted |
+| 29 | Never says Night Vision | The original names the entry by what is carried, and by the level | fixed |
+
+**Also asked:** the consoles let the Auto Mapper zoom and move. Noted with the ideas (Notes/tester-ideas.md).
+
+**L381's "eight missing lifts"** (Edward). Nothing was culled: the Level Cleanup takes nothing out of L381, and
+no model is removed from it. The level has 22 shafts of the same shape, each under a see-through floor, and 16
+lift records, 14 of them for these shafts. The other eight shafts ((72,17), (59,22), (77,22), (64,27),
+(82,27), (59,32), (72,32), (77,37)) have their floor fixed at the height a lift stands at when up, no trigger
+and no lift record, so nothing shows under their see-through floors but the shaft. It is so in the shipped
+file. If platforms are wanted there, eight lift records that never move (model 0, travel 0) would draw them:
+a new kind of patch, since it lengthens the lift list.
+

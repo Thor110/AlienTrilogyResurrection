@@ -1498,3 +1498,33 @@ again.
 ## ALTEngine-update-212-341: notes only
 
 - Notes/game-hooks.md: the order of operations shared with WoWEngine (a review of both, round 341).
+
+## ALTEngine-update-213: two testers' lists, and the executable read (1.0.1)
+
+The fixes are in PATCH-NOTES.md and the findings, item by item, in BUG-REPORTS.md, 12. What a later session
+should know:
+
+- **The executable can be read.** Edward supplied TRILOGY.EXE, the build the decompile was made from. The task
+  routines the decompile has only as labels are there: HANDOFF.md, "Reading the executable". Read so far: the
+  hug (0x30918), the crate task's start (0x37c1c), the particle step's blocked arm (0x2da89).
+- **The face hug is settled** (BUG-REPORTS.md, 8 and 12). Its count runs every pass; the crawl moves on a
+  frame's last pass; it drains while it slides; the creature is put down, dies and goes back to the common
+  task, so its body leaves acid. The port's two faults were its own: the count on the alternate pass, and the
+  crawl restarted before its end was read.
+- **The default difficulty is Raging Terror** (FUN_000519a4 -> FUN_00013084(1)).
+- **Objects take their floor's height every pass** (`standingObjects`, GameplayScreen.cpp).
+- **A creature killed by a striking explosive** is given `bodyRemoved` at the hit; the original frees it on its
+  next tick.
+
+Open from the lists:
+- The splat of a blood drop: one grey puff for all three kinds; the original has three tasks (0x428e8, 0x42940,
+  0x42998) and their tables.
+- The pickups' height table (0xacde8): the port knows type 20's and gives the rest 64.
+- A fragment's colour in its last eight ticks (FUN_0004ecdc changes the index; by how much is not in the
+  decompile).
+- Stereo: FUN_00040c38 works out a left-right place for a sound (table 0xaceb8) that the port does not use.
+- Vents and the lamp loop a sample the DOS driver plays once (it has no loop call).
+- The other disc build: the testers' reports were checked in part against the USA disc's executable (T84.SHR),
+  whose addresses are 0xb0 to 0xd0 higher than the decompile's.
+- The ideas: Notes/tester-ideas.md, ideas only.
+

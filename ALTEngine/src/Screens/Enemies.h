@@ -1577,7 +1577,10 @@ namespace ALTEngine::Screens
                 // slid all the way off (+0x10 == 2). It used to die, and free
                 // the lock, when the count ran out, with the crawl still on the
                 // face for another 60 ticks.
-                if (enemy.pounceTicks > 0) { --enemy.pounceTicks; }
+                // (The 0x40 count itself is taken down a pass at a time where
+                // the hug is run - GameplayScreen - since LAB_00030918 runs on
+                // every pass, not on the common task's alternate ones. Taken
+                // down here it lasted twice as long.)
                 if (enemy.overlayFinished)
                 {
                     // Lands near the player and expires there (LAB_00030918,

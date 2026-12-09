@@ -234,6 +234,30 @@ namespace ALTEngine::Screens
                 sprite.halfWidth = quad.halfWidth;
                 sprite.halfHeight = quad.halfHeight;
 
+                // DRAWN 0x200 NEARER THAN IT IS. The original has no depth
+                // buffer: FUN_000429f0 files an effect in the ordering table at
+                // (depth - 0x200) >> 5 (a fixed near slot under 0x201), so it
+                // is drawn over the object it is centred on. Here the depth
+                // test hid it behind that object's near faces (testers: "the
+                // explosion when you blow up a locker is behind the model").
+                // The quad is brought toward the eye along its own line of
+                // sight and shrunk by the same factor: the same place and size
+                // on screen, nearer in depth.
+                {
+                    const float dx = sprite.x - cameraX, dy = sprite.y - cameraY, dz = sprite.z - cameraZ;
+                    const float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+                    if (distance > 1.0f)
+                    {
+                        const float nearer = distance > 0x280 ? distance - 0x200 : distance * 0.2f;
+                        const float factor = nearer / distance;
+                        sprite.x = cameraX + dx * factor;
+                        sprite.y = cameraY + dy * factor;
+                        sprite.z = cameraZ + dz * factor;
+                        sprite.halfWidth *= factor;
+                        sprite.halfHeight *= factor;
+                    }
+                }
+
                 sprite.u0 = static_cast<float>(rect.x) / sheetW;
                 sprite.v0 = static_cast<float>(rect.y) / sheetH;
                 sprite.u1 = static_cast<float>(rect.x + rect.width) / sheetW;

@@ -358,6 +358,9 @@ namespace ALTEngine::Screens
             bool isBlood = false;        // falls at BLOOD_GRAVITY and is gone when it lands
             bool bigBlood = false;       // +0x1d set: from an explosive, drawn four times the size
             int lastTrigger = 0;         // +0x1f, the shot-trigger latch (FUN_000414f0)
+            // A fragment's colour (+0x1a, FUN_0002ad10): 0 from a wall or a
+            // floor, 1 from the liquid of attribute 9, 2 from attribute 8's.
+            int variant = 0;
             // Steps a flame still owes from its spawn (FUN_0002bcac takes them
             // at once, each through the full collision test, FUN_0002a448).
             int preSteps = 0;
@@ -584,7 +587,7 @@ namespace ALTEngine::Screens
                 }
             }
 
-            void Shatter(const Particle& source, bool wideSpread)
+            void Shatter(const Particle& source, bool wideSpread, int variant = 0)
             {
                 const int count = FragmentCount(source.type);
                 const int spread = wideSpread ? FRAGMENT_SPREAD_WIDE : FRAGMENT_SPREAD_TIGHT;
@@ -595,6 +598,7 @@ namespace ALTEngine::Screens
                     if (!p) { return; } // pool exhausted mid-burst, as the original's while loop also allows
 
                     p->type = TYPE_FRAGMENT;
+                    p->variant = variant;
                     p->strength = FRAGMENT_STRENGTH;
                     p->life = FRAGMENT_STRENGTH;
 
@@ -745,6 +749,8 @@ namespace ALTEngine::Screens
             // is a liquid (attribute 8 or 9). Set by the screen; without it
             // fragments are not stopped and shatters spread wide.
             std::function<float(float x, float z, bool& liquid)> restHeight;
+            // The attribute of the cell at a point, for a fragment's colour.
+            std::function<int(float x, float z)> cellAttribute;
 
             template <typename BlockedFn>
             void Tick(BlockedFn blocked)
@@ -909,7 +915,8 @@ namespace ALTEngine::Screens
                         {
                             bool liquid = false;
                             if (restHeight) { (void)restHeight(hit.x, hit.z, liquid); }
-                            Shatter(hit, !liquid);
+                            const int attribute = cellAttribute ? cellAttribute(hit.x, hit.z) : 0;
+                            Shatter(hit, !liquid, attribute == 9 ? 1 : attribute == 8 ? 2 : 0);
                         }
                         continue;
                     }

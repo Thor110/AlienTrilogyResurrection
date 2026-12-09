@@ -140,6 +140,10 @@ namespace ALTEngine::Screens
 
         void End() { active = false; }
 
+        // The end of a crawl has been acted on (its creature let go): it no
+        // longer reads Finished, so the next hug's crawl is its own.
+        void Clear() { active = false; phase = Phase::Climbing; originalY = ORIGINAL_START_Y; }
+
         // The hug task lets go (LAB_00030918 sets +0x10 to 1 when its 0x40
         // count runs out, 0x30ab4): the crawl stops climbing or holding and
         // slides back off from where it is.
