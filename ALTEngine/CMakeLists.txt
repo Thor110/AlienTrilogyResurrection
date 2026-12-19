@@ -366,6 +366,7 @@ add_executable(ALTEngine
     src/Bootstrap/Config.cpp
     src/Bootstrap/ImageDisplay.cpp
     src/Bootstrap/AppWindow.cpp
+    src/Bootstrap/Gamepad.cpp
     src/Bootstrap/DiscLocator.cpp
     src/Bootstrap/InstallPipeline.cpp
     src/Video/VideoPlayer.cpp

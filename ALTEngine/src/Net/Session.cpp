@@ -22,9 +22,13 @@ namespace ALTEngine::Net
         playerLimit = ORIGINAL_PLAYERS;
         mode = GameMode::Deathmatch;
         levelSerial = 0;
+        lobby = false;
         levelEnded = false;
         atExitWanted = false;
         botsWanted = 0;
+        levelStartedAt = -1.0;
+        lastMatchSend = -1.0;
+        exitActive = evacStarted = levelOverHere = resultsDone = false;
         botSkill = 3;
         localSlot = 0;
         welcomed = true;
@@ -47,10 +51,14 @@ namespace ALTEngine::Net
         welcomed = false;
         mode = GameMode::Deathmatch;
         levelSerial = 0;
+        lobby = false;
         levelEnded = false;
         atExitWanted = false;
         lastAtExitTry = -1.0;
         lastJoinTry = -1.0;
+        levelStartedAt = -1.0;
+        lastMatchSend = -1.0;
+        exitActive = evacStarted = levelOverHere = resultsDone = false;
         ClearWorld();
         joinStarted = -1.0;
         return true;
@@ -240,6 +248,28 @@ namespace ALTEngine::Net
             else if (from == hostAddress) { HandleAsClient(*message, now); }
         }
 
+        // DEATHMATCH'S END. The host's count to the exit switch (FUN_0003b6dc,
+        // DAT_00248178: the minutes at 4200 ticks each, 70 a second), and
+        // every state said again while it holds.
+        if (Connected() && !Coop() && !lobby)
+        {
+            if (levelStartedAt < 0.0) { levelStartedAt = now; }
+            if (role == Role::Host && !exitActive && now - levelStartedAt >= minGameMinutes * 60.0)
+            {
+                exitActive = true;
+                Event e; e.kind = Event::Kind::ExitActive; Push(e);
+                lastMatchSend = -1.0;
+            }
+            if (lastMatchSend < 0.0 || now - lastMatchSend >= MATCH_RESEND_SECONDS)
+            {
+                lastMatchSend = now;
+                if (role == Role::Host && exitActive) { SayMatch(MatchKind::ExitActive); }
+                if (evacStarted) { SayMatch(MatchKind::Evacuate); }
+                if (levelOverHere) { SayMatch(MatchKind::LevelOver); }
+                if (resultsDone && role == Role::Client) { SayMatch(MatchKind::ResultsDone); }
+            }
+        }
+
         if (role == Role::Host)
         {
             for (int i = 1; i < MAX_PLAYERS; ++i)
@@ -251,12 +281,10 @@ namespace ALTEngine::Net
             {
                 lastPing = now;
                 Broadcast(Ping{ 0 });
-                // The co-operative word, again: a guest who missed it catches up.
-                if (Coop())
-                {
-                    Broadcast(LevelStart{ levelSerial, level });
-                    if (levelEnded) { Broadcast(LevelEnd{ levelSerial }); }
-                }
+                // The level, again: a guest who missed the word (the waiting
+                // room's start, or co-operative's next mission) catches up.
+                if (!lobby) { Broadcast(LevelStart{ levelSerial, level }); }
+                if (Coop() && levelEnded) { Broadcast(LevelEnd{ levelSerial }); }
             }
             return;
         }
@@ -338,7 +366,7 @@ namespace ALTEngine::Net
                 Event r; r.kind = Event::Kind::RosterChanged; Push(r);
             }
             // A repeated Join (the Welcome was lost) is answered again.
-            Send(from, Welcome{ static_cast<uint8_t>(slot), level, mode, levelSerial, rules });
+            Send(from, Welcome{ static_cast<uint8_t>(slot), level, mode, levelSerial, rules, lobby });
             Broadcast(roster);
             return;
         }
@@ -424,6 +452,19 @@ namespace ALTEngine::Net
             e.creatureDamage.slot = s;
             Push(e);
         }
+        else if (const auto* match = std::get_if<Match>(&message))
+        {
+            // A guest's word of the level's end, taken here and passed on.
+            Match fixed = *match;
+            fixed.slot = static_cast<uint8_t>(slot);
+            if (fixed.levelSerial != levelSerial || Coop()) { return; }
+            if (fixed.kind == MatchKind::ResultsDone) { peers[static_cast<size_t>(slot)].resultsDone = true; }
+            else if (fixed.kind == MatchKind::Evacuate || fixed.kind == MatchKind::LevelOver)
+            {
+                ApplyMatch(fixed);
+                Broadcast(fixed, slot);
+            }
+        }
         else if (std::holds_alternative<AtExit>(message))
         {
             if (Coop() && !levelEnded && !roster.players[static_cast<size_t>(slot)].atExit)
@@ -453,6 +494,7 @@ namespace ALTEngine::Net
                 mode = welcome->mode;
                 levelSerial = welcome->levelSerial;
                 rules = welcome->rules;
+                lobby = welcome->lobby;
                 Event e; e.kind = Event::Kind::Welcomed; e.slot = welcome->slot; Push(e);
             }
             return;
@@ -517,6 +559,10 @@ namespace ALTEngine::Net
             if (ack->levelSerial != levelSerial) { return; }
             outbox.erase(std::remove_if(outbox.begin(), outbox.end(), [&](const WorldEvent& e) { return e.seq <= ack->seq; }),
                          outbox.end());
+        }
+        else if (const auto* match = std::get_if<Match>(&message))
+        {
+            if (match->slot != localSlot) { ApplyMatch(*match); }
         }
         else if (const auto* thrown = std::get_if<Throw>(&message))
         {
@@ -635,7 +681,12 @@ namespace ALTEngine::Net
     {
         level = levelDigits;
         levelSerial = serial;
+        lobby = false;
         levelEnded = false;
+        levelStartedAt = -1.0;
+        lastMatchSend = -1.0;
+        exitActive = evacStarted = levelOverHere = resultsDone = false;
+        for (auto& peer : peers) { peer.resultsDone = false; }
         atExitWanted = false;
         lastAtExitTry = -1.0;
         for (auto& p : roster.players) { p.atExit = false; }
@@ -645,9 +696,91 @@ namespace ALTEngine::Net
         Event e; e.kind = Event::Kind::LevelStarted; Push(e);
     }
 
+    void Session::StartGame()
+    {
+        if (role != Role::Host || !lobby) { return; }
+        NewLevel(level, static_cast<uint16_t>(levelSerial + 1));
+        Broadcast(LevelStart{ levelSerial, level });
+        Broadcast(roster);
+    }
+
+    void Session::SetMinGameLength(int minutes)
+    {
+        if (role != Role::Host) { return; }
+        minGameMinutes = minutes < MIN_GAME_MINUTES ? MIN_GAME_MINUTES : minutes > MAX_GAME_MINUTES ? MAX_GAME_MINUTES : minutes;
+    }
+
+    void Session::SayMatch(MatchKind kind)
+    {
+        if (!Connected() || localSlot < 0) { return; }
+        const Match m{ levelSerial, static_cast<uint8_t>(localSlot), kind };
+        if (role == Role::Host) { Broadcast(m); } else { SendToHost(m); }
+    }
+
+    // FUN_00036f4c in a network game: the switch does nothing until the exit
+    // is active, and nothing once the countdown is on. The thrower gets the
+    // countdown and no message.
+    void Session::StartEvacuation()
+    {
+        if (!Connected() || Coop() || !exitActive || evacStarted) { return; }
+        evacStarted = true;
+        SayMatch(MatchKind::Evacuate);
+    }
+
+    // 0x10bbb: said for as long as the level is over here.
+    void Session::ReportLevelOver()
+    {
+        if (!Connected() || Coop() || levelOverHere) { return; }
+        levelOverHere = true;
+        SayMatch(MatchKind::LevelOver);
+    }
+
+    void Session::ReportResultsDone()
+    {
+        if (!Connected() || Coop()) { return; }
+        resultsDone = true;
+        SayMatch(MatchKind::ResultsDone);
+    }
+
+    bool Session::AllResultsDone() const
+    {
+        if (!resultsDone) { return false; }
+        for (int i = 1; i < MAX_PLAYERS; ++i)
+        {
+            const Peer& peer = peers[static_cast<size_t>(i)];
+            if (peer.used && !peer.resultsDone) { return false; }
+        }
+        return true;
+    }
+
+    // What another machine says of the level's end, as the original takes
+    // its packets: 0x1b at 0x55d50, 0x1c at 0x55dc8, 0x1d at 0x55e5c.
+    void Session::ApplyMatch(const Match& match)
+    {
+        if (match.levelSerial != levelSerial || Coop() || lobby) { return; }
+        switch (match.kind)
+        {
+        case MatchKind::ExitActive:
+            if (!exitActive) { exitActive = true; Event e; e.kind = Event::Kind::ExitActive; Push(e); }
+            break;
+        case MatchKind::Evacuate:
+            if (!evacStarted && exitActive) { evacStarted = true; Event e; e.kind = Event::Kind::Evacuate; e.slot = match.slot; Push(e); }
+            break;
+        case MatchKind::LevelOver:
+            // Heard before the countdown, it is nothing.
+            if (evacStarted && exitActive && !levelOverHere)
+            {
+                levelOverHere = true;
+                Event e; e.kind = Event::Kind::Beaten; e.slot = match.slot; Push(e);
+            }
+            break;
+        default: break;
+        }
+    }
+
     void Session::AdvanceLevel(const std::string& levelDigits)
     {
-        if (role != Role::Host || !Coop()) { return; }
+        if (role != Role::Host) { return; }
         NewLevel(levelDigits, static_cast<uint16_t>(levelSerial + 1));
         Broadcast(LevelStart{ levelSerial, level });
         Broadcast(roster);

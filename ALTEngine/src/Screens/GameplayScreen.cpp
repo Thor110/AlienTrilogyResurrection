@@ -72,6 +72,7 @@
 #include <limits>
 #include <optional>
 #include <vector>
+#include "Bootstrap/Gamepad.h"
 
 namespace
 {
@@ -274,6 +275,10 @@ namespace ALTEngine::Screens
         PlayerInventoryState localInventory;
         PlayerInventoryState& inventory = carriedInventory ? *carriedInventory : localInventory;
         inventory.StartLevel();
+        // A deathmatch level's start: the winner of the last keeps their
+        // weapons, everyone else starts afresh (PlayerInventoryState).
+        const bool netDeathmatch = session && !session->Coop();
+        if (netDeathmatch) { inventory.NetworkStart(); }
 
         // Resolve and load the level
         std::string digits = LevelDigitsFromCode(missionLevelCode);
@@ -1926,6 +1931,17 @@ namespace ALTEngine::Screens
             {
                 float sx = 0, sz = 0, sy = 0;
                 if (spawnAtNode(false, sx, sz, sy)) { camera.x = sx; camera.z = sz; standAt(sy); }
+                // The player's set-up runs again (FUN_000402f8, 0x405a9): back
+                // with nothing but the pistol, 15 rounds and 6 magazines, no
+                // armour. What was carried is lost with the life.
+                inventory.NetworkStart();
+                hudState.health = static_cast<int16_t>(inventory.health);
+                hudState.armourItem = static_cast<int16_t>(inventory.armour);
+                selectedWeapon = 0;
+                inventory.Equip(0);
+                hudState.currentWeapon = 0;
+                weaponRuntime.weapon = 0;
+                weaponRuntime.SetState(ALTEngine::Screens::WeaponSystem::STATE_IDLE);
             }
             camera.y = playerFeetY + EYE_HEIGHT;
             playerCam.yaw = static_cast<int>(std::lround(camera.yaw * (4096.0f / 6.28318530718f))) & 0xfff;
@@ -2029,8 +2045,18 @@ namespace ALTEngine::Screens
             if (objectState[oi] != 0) { return false; }
             // Types 22 and 26 need a battery and consume one; type 24 is exempt.
             const uint8_t type = level.crates[oi].type;
+            // A DEATHMATCH'S EXIT SWITCH (FUN_00036f4c's network branch, for
+            // types 0x16, 0x18 and 0x1a alike). It does nothing until the
+            // minimum game length is up, and nothing once someone has thrown
+            // it; thrown, everyone has thirty seconds to get out. No battery
+            // is asked for or spent.
+            if (netDeathmatch && (type == 0x16 || type == 0x18 || type == 0x1a))
+            {
+                if (!session->Connected() || session->EvacStarted() || !session->ExitActive()) { return false; }
+                session->StartEvacuation();
+            }
             // Thrown on another machine: its battery was spent there.
-            if ((type == 22 || type == 26) && !replayingWorld)
+            else if ((type == 22 || type == 26) && !replayingWorld)
             {
                 if (!inventory.HasBatteries())
                 {
@@ -2060,6 +2086,10 @@ namespace ALTEngine::Screens
         // game has reached it (Net::Session::ReportAtExit); then the level
         // ends on every machine together (the LevelEnded event below).
         bool exitWaiting = false;
+        // Deathmatch's countdown: when it ends by this machine's clock (none
+        // yet: -1), what is left, and whether the ten-second sound has played.
+        double evacEndsAt = -1.0, evacSecondsLeft = 0.0;
+        bool evacWarned = false;
 
         // CO-OPERATIVE GUEST: SYNCING. A guest comes into a level the others
         // may have been playing for a while: everything they did reaches it
@@ -2081,6 +2111,14 @@ namespace ALTEngine::Screens
         auto reachedExit = [&]() {
             if (!(session && session->Connected() && session->Coop()))
             {
+                // Deathmatch (the End Level command in a network game, 0x40e72):
+                // the level is over here, the others are told, and this
+                // player alone goes on with what they carry (DAT_000ace21).
+                if (netDeathmatch && session->Connected() && !levelComplete)
+                {
+                    inventory.reachedNetworkExit = true;
+                    session->ReportLevelOver();
+                }
                 levelComplete = true;
                 return;
             }
@@ -2214,6 +2252,14 @@ namespace ALTEngine::Screens
         // returning if gameplay is still running.
         if (levelReady) { SDL_SetWindowRelativeMouseMode(app.Window(), true); }
 
+        // OURS: a gamepad is read through its bindings in play, and is a
+        // keyboard again in the pause menu and once this screen is left.
+        struct PadInPlay
+        {
+            PadInPlay() { ALTEngine::Bootstrap::Gamepad::SetMenuKeys(false); }
+            ~PadInPlay() { ALTEngine::Bootstrap::Gamepad::SetMenuKeys(true); }
+        } padInPlay;
+
         // THE SCREEN FADES (Formats::ScreenFade). FUN_00010960 fades the level
         // in as its loop starts, and whichever way the loop ends - the exit,
         // death, quitting - fades it out over 17 more passes (DAT_000b0cbc
@@ -2247,8 +2293,10 @@ namespace ALTEngine::Screens
             // Buttons pressed since the last frame, so a click shorter than a
             // frame is still seen (the state read below is the moment's).
             SDL_MouseButtonFlags clickedButtons = 0;
+            // The same for a gamepad's buttons.
+            std::vector<int> padPressed;
             SDL_Event event;
-            while (SDL_PollEvent(&event))
+            while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
             {
                 if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !demoMode && event.button.button >= 1 && event.button.button <= 32)
                 {
@@ -2275,7 +2323,17 @@ namespace ALTEngine::Screens
                         else if (event.type == SDL_EVENT_MOUSE_WHEEL
                                  && ((bound == ALTEngine::Bootstrap::MOUSE_WHEEL_UP && event.wheel.y > 0)
                                      || (bound == ALTEngine::Bootstrap::MOUSE_WHEEL_DOWN && event.wheel.y < 0))) { menuPress = true; }
+                        // Or its pad button (Controls > Joystick).
+                        const int padBound = demoMode ? ALTEngine::Bootstrap::Gamepad::UNBOUND : keyBindings.GetPadBinding(action);
+                        if (padBound != ALTEngine::Bootstrap::Gamepad::UNBOUND
+                            && ALTEngine::Bootstrap::Gamepad::PressOf(event) == padBound) { menuPress = true; }
                     }
+                }
+                // Pad buttons pressed since the last frame, as the mouse's.
+                if (!demoMode)
+                {
+                    const int pressed = ALTEngine::Bootstrap::Gamepad::PressOf(event);
+                    if (pressed != ALTEngine::Bootstrap::Gamepad::UNBOUND) { padPressed.push_back(pressed); }
                 }
                 // Fading out: nothing but closing the window is heard.
                 if (endFading)
@@ -2286,7 +2344,8 @@ namespace ALTEngine::Screens
                 if (event.type == SDL_EVENT_QUIT) { result.outcome = GameplayOutcome::WindowClosed; running = false; }
                 // A demo ends on any key (0x10aa0) or button.
                 else if (demoMode && ((event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
-                                      || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN))
+                                      || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN
+                                      || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN))
                 {
                     result.outcome = GameplayOutcome::ExitGame;
                     running = false;
@@ -2323,6 +2382,7 @@ namespace ALTEngine::Screens
                 else if (menuPress)
                 {
                     SDL_SetWindowRelativeMouseMode(app.Window(), false);
+                    ALTEngine::Bootstrap::Gamepad::SetMenuKeys(true);
                     // Modern: Save Anywhere - the pause menu's Save Game keeps
                     // the level as it stands now.
                     if (saveAnywhere && levelReady && !playerDead)
@@ -2346,6 +2406,7 @@ namespace ALTEngine::Screens
                                                                       ToGridSpaceZ(camera.z, originZ) / 512.0f,
                                                                       camera.yaw,
                                                                       &pauseMapReveal);
+                    ALTEngine::Bootstrap::Gamepad::SetMenuKeys(false);
                     // Re-read on return (see readGameplaySettings).
                     {
                         ALTEngine::Bootstrap::Config modernConfig;
@@ -2447,6 +2508,25 @@ namespace ALTEngine::Screens
             {
                 const double netNow = static_cast<double>(SDL_GetTicks()) / 1000.0;
                 session->Update(netNow);
+                // THE EVACUATION (FUN_0005703c and the timer's count at 0x5a8c1):
+                // thirty seconds from when this machine learned of it. With ten
+                // left, sound 0x63 once (0x5720e); at nought the level is over
+                // for this player wherever they stand, and the others are told.
+                if (netDeathmatch && session->EvacStarted() && !levelComplete)
+                {
+                    if (evacEndsAt < 0.0) { evacEndsAt = netNow + ALTEngine::Net::Session::EVACUATE_SECONDS; }
+                    evacSecondsLeft = evacEndsAt - netNow;
+                    if (evacSecondsLeft <= 10.0 && !evacWarned)
+                    {
+                        evacWarned = true;
+                        ALTEngine::Audio::SfxPlayer::PlaySlot(0x63, digits.c_str(), cdDirectory);
+                    }
+                    if (evacSecondsLeft <= 0.0)
+                    {
+                        session->ReportLevelOver();
+                        levelComplete = true;
+                    }
+                }
                 auto nameOf = [&](int slot) -> std::string {
                     if (slot < 0 || slot >= ALTEngine::Net::MAX_PLAYERS) { return "?"; }
                     const auto& entry = session->GetRoster().players[static_cast<size_t>(slot)];
@@ -2669,10 +2749,30 @@ namespace ALTEngine::Screens
                         }
                         break;
                     case K::LevelEnded:
-                    case K::LevelStarted:
-                        // Every player is at the exit (or the host has moved on
-                        // without us): the level is over here too.
+                        // Every player is at the exit: the level is over here too.
                         if (session->Coop()) { levelComplete = true; }
+                        break;
+                    case K::LevelStarted:
+                        // The host has moved on without us.
+                        levelComplete = true;
+                        break;
+                    case K::ExitActive:
+                        // 0x55d50 / FUN_0003b6dc: message 173. On the last two
+                        // maps the level's command chain 0x3f runs with it
+                        // (FUN_000419f0, levels 0x2b and 0x2c). OURS: on every
+                        // machine, since each runs its own level here; the
+                        // original runs it on the host and sends what it does.
+                        hudMessages.Show(ALTEngine::Bootstrap::StringId::GsExitSwitchActive, language);
+                        if (levelReady && (digits == "908" || digits == "909")) { triggers.RunCommands(0x3f, triggerHandlers); }
+                        break;
+                    case K::Evacuate:
+                        // 0x55dc8: message 174, for all but whoever threw it.
+                        hudMessages.Show(ALTEngine::Bootstrap::StringId::GsThirtySeconds, language);
+                        break;
+                    case K::Beaten:
+                        // 0x55e5c: message 175, and the level is over.
+                        hudMessages.Show(ALTEngine::Bootstrap::StringId::GsSomeoneBeatYou, language);
+                        levelComplete = true;
                         break;
                     case K::Disconnected:
                         hudMessages.Show("LOST THE HOST");
@@ -2949,6 +3049,8 @@ namespace ALTEngine::Screens
                 // buttons fired whatever they were bound to, and no other
                 // button, nor the wheel, did anything in play.
                 static bool mergedKeys[SDL_SCANCODE_COUNT];
+                // The pad's right stick this frame (nothing in a demo).
+                ALTEngine::Bootstrap::Gamepad::StickPosition padLook;
                 const bool* keys = demoKeys;
                 if (!demoMode)
                 {
@@ -2964,6 +3066,42 @@ namespace ALTEngine::Screens
                         else if (bound >= 1 && bound <= 32) { down = (mouseButtons & SDL_BUTTON_MASK(bound)) != 0; }
                         const SDL_Scancode key = keyBindings.GetKey(action);
                         if (down && key > SDL_SCANCODE_UNKNOWN && key < SDL_SCANCODE_COUNT) { mergedKeys[key] = true; }
+                    }
+
+                    // THE GAMEPAD'S (Controls > Joystick), the same way: a
+                    // button bound to an action is that action's key held.
+                    // OURS, as the pad is. The left stick is the four move
+                    // keys, on or off as keys are, so the player's speed and
+                    // its build-up are the keyboard's own. The right stick
+                    // turns, below, and without Free Look its up and down are
+                    // the original's Look Up and Look Down keys.
+                    if (ALTEngine::Bootstrap::Gamepad::Connected())
+                    {
+                        using ALTEngine::Bootstrap::InputAction;
+                        namespace Pad = ALTEngine::Bootstrap::Gamepad;
+                        auto hold = [&](InputAction action) {
+                            const SDL_Scancode key = keyBindings.GetKey(action);
+                            if (key > SDL_SCANCODE_UNKNOWN && key < SDL_SCANCODE_COUNT) { mergedKeys[key] = true; }
+                        };
+                        for (const InputAction action : ALTEngine::Bootstrap::AllActions())
+                        {
+                            const int bound = keyBindings.GetPadBinding(action);
+                            if (bound == Pad::UNBOUND) { continue; }
+                            if (Pad::Down(bound) || std::find(padPressed.begin(), padPressed.end(), bound) != padPressed.end()) { hold(action); }
+                        }
+                        constexpr float STICK_KEY = 0.35f;
+                        const Pad::StickPosition move = Pad::Stick(false);
+                        if (move.y <= -STICK_KEY) { hold(InputAction::MoveForward); }
+                        if (move.y >= STICK_KEY) { hold(InputAction::MoveBackward); }
+                        if (move.x <= -STICK_KEY) { hold(InputAction::StrafeLeft); }
+                        if (move.x >= STICK_KEY) { hold(InputAction::StrafeRight); }
+                        padLook = Pad::Stick(true);
+                        if (!freeLook)
+                        {
+                            const float lookY = invertLook ? -padLook.y : padLook.y;
+                            if (lookY <= -0.5f) { hold(InputAction::LookUp); }
+                            if (lookY >= 0.5f) { hold(InputAction::LookDown); }
+                        }
                     }
                     keys = mergedKeys;
                 }
@@ -3003,6 +3141,22 @@ namespace ALTEngine::Screens
                 pendingMouseYaw += mouseDx * sensitivity
                     * (static_cast<float>(ALTEngine::Screens::PlayerCamera::ANGLE_UNITS) / 6.28318530718f);
                 pendingMouseY += mouseDy * sensitivityScale;
+
+                // OURS: the pad's right stick turns as the mouse does, into
+                // the same count, at a rate set by Controls > Joystick > Turn
+                // Speed: a full turn in about two seconds with the stick hard
+                // over at 5, and the square of the stick's travel, so small
+                // movements aim finely.
+                {
+                    const float padRate = static_cast<float>(keyBindings.PadTurnSpeed()) / 5.0f;
+                    const float turn = padLook.x * std::fabs(padLook.x);
+                    pendingMouseYaw += turn * padRate * dt * (static_cast<float>(ALTEngine::Screens::PlayerCamera::ANGLE_UNITS) / 2.0f);
+                    if (freeLook)
+                    {
+                        const float lookY = invertLook ? -padLook.y : padLook.y;
+                        camera.pitch = std::clamp(camera.pitch - lookY * std::fabs(lookY) * padRate * dt * 1.6f, -MAX_PITCH, MAX_PITCH);
+                    }
+                }
 
                 // ---- weapon selection -----------------------------------
                 // Keys 1-5 pick a weapon directly and 6 steps to the next one,
@@ -6915,6 +7069,28 @@ namespace ALTEngine::Screens
                                 {
                                     hud.DrawHudText(renderer, ALTEngine::Bootstrap::TrOr(ALTEngine::Bootstrap::StringId::GsDemo, language, "DEMO"),
                                                     0x84, 0x2c, ALTEngine::Renderer::HUD_FONT_FIRST_DESCRIPTOR, 1.0f, 1.0f);
+                                }
+                                // Deathmatch's countdown (FUN_0005703c): string
+                                // 177 with the seconds left, counted up by one,
+                                // at (0x20, 0x32), its colour running through
+                                // palette entries 0xbf-0xfe as the count's low
+                                // six bits. The pulse here is green to white at
+                                // that rate; which font it uses was not traced.
+                                if (netDeathmatch && evacEndsAt >= 0.0 && !levelComplete)
+                                {
+                                    char line[96];
+                                    const std::string format = ALTEngine::Bootstrap::TrOr(
+                                        ALTEngine::Bootstrap::StringId::GsSecondsToEvacuate, language, "%2d seconds to evacuate!");
+                                    const int seconds = static_cast<int>(std::max(0.0, evacSecondsLeft)) + 1;
+                                    if (format.find("%2d") != std::string::npos && format.find('%') == format.rfind('%'))
+                                    {
+                                        std::snprintf(line, sizeof line, format.c_str(), seconds);
+                                    }
+                                    else { std::snprintf(line, sizeof line, "%2d seconds to evacuate!", seconds); }
+                                    const int phase = static_cast<int>(std::max(0.0, evacSecondsLeft) * 70.0) & 0x3f;
+                                    const Uint8 lift = static_cast<Uint8>(phase * 4);
+                                    hud.DrawHudText(renderer, line, 0x20, 0x32, ALTEngine::Renderer::HUD_FONT_C_FIRST_DESCRIPTOR, 1.0f, 1.0f,
+                                                    ALTEngine::Renderer::HUD_FONT_C_LETTER_SPACING, SDL_Color{ lift, 255, lift, 255 });
                                 }
                                 if (runModeToggled)
                                 {

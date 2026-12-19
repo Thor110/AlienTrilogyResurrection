@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Config.h"
+#include "Gamepad.h"
 #include "InputActions.h"
 
 #include <algorithm>
@@ -51,6 +52,32 @@ namespace ALTEngine::Bootstrap
         void SetMouseWheel(InputAction action, bool up)
         {
             SetRaw(DeviceKind::Mouse, action, static_cast<int>(up ? MOUSE_WHEEL_UP : MOUSE_WHEEL_DOWN));
+        }
+
+        // GAMEPAD (Controls > Joystick) - a Gamepad.h binding value: a
+        // button, a trigger, or 0 for none.
+        int GetPadBinding(InputAction action) const
+        {
+            return GetRaw(DeviceKind::Joystick, action, DefaultPadBinding(action));
+        }
+
+        void SetPadBinding(InputAction action, int value)
+        {
+            SetRaw(DeviceKind::Joystick, action, value);
+        }
+
+        // The right stick's turning rate, 1-10, 5 in the middle - the
+        // mouse's sensitivity slider for the pad.
+        int PadTurnSpeed() const
+        {
+            auto value = config.Get("PadTurnSpeed");
+            if (!value.has_value()) { return 5; }
+            return std::clamp(std::atoi(value->c_str()), 1, 10);
+        }
+
+        void SetPadTurnSpeed(int speed1to10)
+        {
+            config.Set("PadTurnSpeed", std::to_string(std::clamp(speed1to10, 1, 10)));
         }
 
         // Resets every action's binding for `device` back to its
@@ -112,7 +139,9 @@ namespace ALTEngine::Bootstrap
                 const char* name = SDL_GetScancodeName(GetKey(action));
                 return (name && *name) ? name : "(unbound)";
             }
-            // Other devices (Joystick/Gravis Grip/Gravis Pad/SpaceOrb
+            // Joystick is a gamepad (Gamepad.h): a button or a trigger.
+            if (device == DeviceKind::Joystick) { return Gamepad::Name(GetPadBinding(action)); }
+            // Other devices (Gravis Grip/Gravis Pad/SpaceOrb
             // 360/VFX-1) - no real hardware to test binding storage
             // against yet, so there's nothing meaningful to show
             // beyond this placeholder (Edward, 2026: these stay
@@ -147,6 +176,7 @@ namespace ALTEngine::Bootstrap
         {
             if (device == DeviceKind::Keyboard) { return static_cast<int>(DefaultScancode(action)); }
             if (device == DeviceKind::Mouse) { return static_cast<int>(DefaultMouseBinding(action)); }
+            if (device == DeviceKind::Joystick) { return DefaultPadBinding(action); }
             return 0;
         }
 

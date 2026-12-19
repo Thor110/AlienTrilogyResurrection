@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include "Bootstrap/Gamepad.h"
 
 namespace ALTEngine::Screens
 {
@@ -83,7 +84,7 @@ namespace ALTEngine::Screens
         while (running)
         {
             SDL_Event event;
-            while (SDL_PollEvent(&event))
+            while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
             {
                 if (event.type == SDL_EVENT_QUIT) { result.windowClosed = true; running = false; }
                 else if (event.type == SDL_EVENT_KEY_DOWN)

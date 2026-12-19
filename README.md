@@ -218,7 +218,7 @@ First Level
 
 ### Building the engine
 
-The engine builds on Windows, Linux and macOS; every push is built and tested on all three by `.github/workflows/build.yml`, which keeps each build as a downloadable artifact.
+The engine builds on Windows, Linux (x86-64 and ARM64) and macOS; every push is built and tested on all of them by `.github/workflows/build.yml`, which keeps each build as a downloadable artifact.
 
 Windows (Visual Studio 2022 with vcpkg, `VCPKG_ROOT` set):
 

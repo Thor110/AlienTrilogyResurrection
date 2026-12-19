@@ -115,6 +115,33 @@ namespace ALTEngine::Screens
             hasAutoMapper = false;
         }
 
+        // A NETWORK DEATHMATCH'S START AND RESPAWN (FUN_000402f8, 0x405a9 on).
+        // DAT_000ace21 is set for the player whose own End Level trigger
+        // ended the last level, and for nobody else: not those beaten to it,
+        // nor those out of time, nor anyone coming back from a death.
+        //   Without it: FUN_000407d0 - no weapons, no ammunition, no seismic
+        //   charges, health 100 - then armour 0 and the pistol in hand.
+        //   With it: everything is kept, and health below 100 is made 100.
+        //   Either way the pistol is owned, with 15 rounds loaded and 6
+        //   magazines (0x40631), and the flag is cleared.
+        bool reachedNetworkExit = false;
+        void NetworkStart()
+        {
+            if (!reachedNetworkExit)
+            {
+                pistol = shotgun = pulseRifle = smartGun = flamethrower = WeaponState{};
+                seismicCharges = 0;
+                health = 100;
+                armour = 0;
+                pistol.equipped = true;
+            }
+            else if (health < 100) { health = 100; }
+            pistol.available = true;
+            pistol.rounds = 15;
+            pistol.units = 6;
+            reachedNetworkExit = false;
+        }
+
         // "Fully Loaded" cheat: every weapon and item available with full ammo.
         //
         // 999 is the original's own display clamp (its number routines clamp to

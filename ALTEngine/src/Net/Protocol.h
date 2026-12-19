@@ -20,7 +20,7 @@ namespace ALTEngine::Net
     // Every datagram: "ALT" + a version byte, a type byte, then the fields,
     // little-endian. A datagram that doesn't start so, or whose fields run
     // short, is dropped.
-    inline constexpr uint8_t PROTOCOL_VERSION = 9;   // 4: game modes, co-operative level ends; 5: the shared world; 6: throws; 7: the host's rules; 8: Keep Items gone (the rules' bits moved); 9: a creature's record
+    inline constexpr uint8_t PROTOCOL_VERSION = 10;   // 4: game modes, co-operative level ends; 5: the shared world; 6: throws; 7: the host's rules; 8: Keep Items gone (the rules' bits moved); 9: a creature's record; 10: the waiting room, and deathmatch's exit
     // THE HANDSHAKE (Join and Reject) is read whatever the protocol byte says,
     // so a machine running another version of ALTEngine can be told why it
     // is turned away instead of timing out. Their layouts must never change:
@@ -71,6 +71,7 @@ namespace ALTEngine::Net
         CreatureHit = 21,    // co-operative, host -> client: a creature hurt you
         CreatureShot = 22,   // co-operative, host -> everyone: a creature fired
         Throw = 23,          // a player threw a grenade or a seismic charge
+        Match = 24,          // deathmatch: how the level is ending (see Match)
     };
 
     // THE PORT'S GAME MODES. The original's network game is a deathmatch on
@@ -133,11 +134,13 @@ namespace ALTEngine::Net
     // `levelSerial` counts the levels the game has been through, so a
     // LevelStart repeated, or arriving late, is told from a new one.
     // `rules`: the host's Modern and Testing choices every player plays by
-    // (Bootstrap::SessionRules).
+    // (Bootstrap::SessionRules). `lobby`: the game has not started; the
+    // players wait together until the host starts it (a LevelStart).
     struct Welcome
     {
         uint8_t slot = 0; std::string level; GameMode mode = GameMode::Deathmatch; uint16_t levelSerial = 0;
         Bootstrap::SessionRules rules;
+        bool lobby = false;
     };
     // NoAnswer is never sent: it is what a join that timed out reports.
     enum class RejectReason : uint8_t { Full = 1, Version = 2, NoAnswer = 3 };
@@ -261,11 +264,23 @@ namespace ALTEngine::Net
     // and burst a copy, for the look of it; what it does - the creatures it
     // kills, the objects it breaks, the triggers it sets off - is decided on
     // the thrower's machine and reaches the others the usual ways.
+    // DEATHMATCH'S END, the original's packets 0x1b to 0x1e (FUN_00054a60):
+    //   ExitActive   0x1b, host to all: the minimum game length is up, the
+    //                exit switch works (FUN_0003b6dc).
+    //   Evacuate     0x1c: someone threw it; thirty seconds (FUN_00036f4c).
+    //   LevelOver    0x1d: the level is over for `slot`, who reached the End
+    //                Level trigger or ran out of time.
+    //   ResultsDone  0x1e: `slot` has read the scores.
+    // Each is a state, said again and again while it holds, as the
+    // original's are, so none needs an answer.
+    enum class MatchKind : uint8_t { ExitActive = 1, Evacuate = 2, LevelOver = 3, ResultsDone = 4, Count };
+    struct Match { uint16_t levelSerial = 0; uint8_t slot = 0; MatchKind kind = MatchKind::ExitActive; };
+
     struct Throw { uint8_t slot = 0; uint8_t charge = 0; float x = 0, y = 0, z = 0, vx = 0, vy = 0, vz = 0; };
 
     using Message = std::variant<DiscoverQuery, DiscoverReply, Join, Welcome, Reject, Roster, State, Shot, Hit,
                                  Frag, Chat, Leave, Ping, AtExit, LevelEnd, LevelStart,
-                                 WorldEvent, WorldAck, Creatures, CreatureDamage, CreatureHit, CreatureShot, Throw>;
+                                 WorldEvent, WorldAck, Creatures, CreatureDamage, CreatureHit, CreatureShot, Throw, Match>;
 
     std::vector<uint8_t> Encode(const Message& message);
     std::optional<Message> Decode(const std::vector<uint8_t>& bytes);

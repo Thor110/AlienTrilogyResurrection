@@ -182,6 +182,9 @@ namespace ALTEngine::Bootstrap
             "The pause menu's map can be made larger and moved about, with the mouse or Enter on the Auto Mapper",
             "WHEEL: SIZE   DRAG: MOVE   ENTER: KEYS",
             "ARROWS: MOVE   + -: SIZE   ENTER: BACK",
+            "Press a pad button to bind",
+            "Turn Speed",
+            "A gamepad: the left stick moves, the right stick turns, and the buttons are set here",
         };
         return table;
     }

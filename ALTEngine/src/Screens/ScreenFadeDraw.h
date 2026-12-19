@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <functional>
+#include "Bootstrap/Gamepad.h"
 
 namespace ALTEngine::Screens
 {
@@ -72,7 +73,7 @@ namespace ALTEngine::Screens
             while (SF::Busy(fade))
             {
                 SDL_Event event;
-                while (SDL_PollEvent(&event))
+                while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
                 {
                     if (event.type == SDL_EVENT_QUIT) { return false; }
                 }
@@ -94,7 +95,7 @@ namespace ALTEngine::Screens
             while (static_cast<double>(SDL_GetTicks() - start) / 1000.0 < seconds)
             {
                 SDL_Event event;
-                while (SDL_PollEvent(&event))
+                while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
                 {
                     if (event.type == SDL_EVENT_QUIT) { return false; }
                 }

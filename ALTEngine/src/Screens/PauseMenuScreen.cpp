@@ -24,6 +24,7 @@
 #include <cmath>
 #include <optional>
 #include <sstream>
+#include "Bootstrap/Gamepad.h"
 
 namespace ALTEngine::Screens
 {
@@ -719,7 +720,7 @@ namespace ALTEngine::Screens
             };
 
             SDL_Event event;
-            while (SDL_PollEvent(&event))
+            while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
             {
                 if (event.type == SDL_EVENT_MOUSE_WHEEL || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN
                     || event.type == SDL_EVENT_MOUSE_BUTTON_UP || event.type == SDL_EVENT_MOUSE_MOTION)

@@ -13,6 +13,7 @@
 #include <array>
 #include <optional>
 #include <vector>
+#include "Bootstrap/Gamepad.h"
 
 namespace ALTEngine::Screens
 {
@@ -205,7 +206,7 @@ namespace ALTEngine::Screens
         {
             if (idle) { idle(); }
             SDL_Event event;
-            while (SDL_PollEvent(&event))
+            while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
             {
                 if (event.type == SDL_EVENT_QUIT) { result.windowClosed = true; running = false; }
                 else if ((event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)

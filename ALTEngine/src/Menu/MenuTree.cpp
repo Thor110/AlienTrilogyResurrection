@@ -117,6 +117,11 @@ namespace ALTEngine::Menu
             }
             invertLook.isSettingsList = true;
 
+            // The right stick's turning rate: the same slider, sentinel -7.
+            MenuNode padTurnSpeed = Action("Turn Speed", StringId::PadTurnSpeed);
+            padTurnSpeed.inputActionIndex = -7;
+            padTurnSpeed.sliderValue = keyBindings.PadTurnSpeed();
+
             MenuNode n = List("Controls", StringId::Controls, {
                 // modelIndex on the List node itself (not the Redefine
                 // child) - EffectiveModelIndex takes the deepest SET
@@ -127,7 +132,10 @@ namespace ALTEngine::Menu
                 // the background model (Edward, 2026).
                 List("Keyboard", StringId::Keyboard, { BuildRedefineList(DeviceKind::Keyboard, keyBindings, language), BuildRestoreDefaultsList(DeviceKind::Keyboard) }, ModelIndex::Keyboard),
                 List("Mouse", StringId::Mouse, { BuildRedefineList(DeviceKind::Mouse, keyBindings, language), BuildRestoreDefaultsList(DeviceKind::Mouse), std::move(mouseSensitivity), std::move(invertLook) }, ModelIndex::Mouse),
-                List("Joystick", StringId::Joystick, { Action("Joystick", StringId::Joystick) }, ModelIndex::Joystick),
+                // OURS: Joystick is a gamepad (Bootstrap/Gamepad.h). Its
+                // buttons are bound as the keyboard's keys are; the sticks
+                // are fixed, the left to move and the right to turn.
+                List("Joystick", StringId::Joystick, { BuildRedefineList(DeviceKind::Joystick, keyBindings, language), BuildRestoreDefaultsList(DeviceKind::Joystick), std::move(padTurnSpeed) }, ModelIndex::Joystick),
                 // Gravis Grip and Gravis Pad both use Multitap (index 3) -
                 // Edward: both peripherals visually look like a multitap.
                 // Real hardware to test against is going to be genuinely
@@ -142,8 +150,9 @@ namespace ALTEngine::Menu
             // Everything except Keyboard/Mouse - Edward, 2026: "All
             // options except Keyboard and Mouse in the controls list
             // should be disabled... I have no idea when I can hook up or
-            // test that hardware." Indices 0/1 are Keyboard/Mouse.
-            for (size_t i = 2; i < n.children.size(); i++) { n.children[i].enabled = false; }
+            // test that hardware." Indices 0/1 are Keyboard/Mouse, and 2
+            // is Joystick, which is a gamepad now and stays on.
+            for (size_t i = 3; i < n.children.size(); i++) { n.children[i].enabled = false; }
 
             return n;
         }

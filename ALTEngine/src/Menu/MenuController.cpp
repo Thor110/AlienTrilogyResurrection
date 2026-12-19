@@ -25,6 +25,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include "Bootstrap/Gamepad.h"
 
 namespace ALTEngine::Menu
 {
@@ -75,7 +76,7 @@ namespace ALTEngine::Menu
         // three separate copies of the same -5..-3 range check.
         bool IsSliderEntry(const MenuNode& node)
         {
-            return node.inputActionIndex >= -6 && node.inputActionIndex <= -3;
+            return node.inputActionIndex >= -7 && node.inputActionIndex <= -3;
         }
 
         // Queries the real available fullscreen display modes for the
@@ -760,7 +761,7 @@ namespace ALTEngine::Menu
             while (!modelPreloadWarmedUp)
             {
                 SDL_Event loadEvent;
-                while (SDL_PollEvent(&loadEvent))
+                while (ALTEngine::Bootstrap::Gamepad::PollEvent(&loadEvent))
                 {
                     if (loadEvent.type == SDL_EVENT_QUIT) { loadingWindowClosed = true; }
                 }
@@ -993,6 +994,8 @@ namespace ALTEngine::Menu
                         rebindActionIndex = leaf.inputActionIndex;
                         rebindDevice = static_cast<ALTEngine::Bootstrap::DeviceKind>(leaf.deviceIndex);
                         rebindActionLabel = ALTEngine::Bootstrap::ActionLabel(static_cast<ALTEngine::Bootstrap::InputAction>(leaf.inputActionIndex), language);
+                        // A pad's next press is the binding, not a menu key.
+                        if (rebindDevice == ALTEngine::Bootstrap::DeviceKind::Joystick) { ALTEngine::Bootstrap::Gamepad::SetMenuKeys(false); }
                         SfxPlayer::Play(SfxId::MenuSelect, cdDirectory);
                         return;
                     }
@@ -1165,6 +1168,15 @@ namespace ALTEngine::Menu
                     return true;
                 }
 
+                if (leaf.inputActionIndex == -7) // Controls > Joystick > Turn Speed
+                {
+                    const int updated = std::clamp(keyBindings.PadTurnSpeed() + delta, 1, 10);
+                    keyBindings.SetPadTurnSpeed(updated);
+                    leaf.sliderValue = updated;
+                    SfxPlayer::Play(SfxId::MenuMove, cdDirectory);
+                    return true;
+                }
+
                 if (leaf.inputActionIndex == -5) // Mouse Sensitivity
                 {
                     int updated = std::clamp(keyBindings.MouseSensitivity() + delta, 1, 10);
@@ -1213,7 +1225,7 @@ namespace ALTEngine::Menu
             };
 
             SDL_Event event;
-            while (SDL_PollEvent(&event))
+            while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
             {
                 // Fading out: only closing the window is heard.
                 if (fadingOut)
@@ -1230,6 +1242,16 @@ namespace ALTEngine::Menu
                     if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE)
                     {
                         awaitingRebind = false; // cancel, no change - standard "press a key..." convention
+                        ALTEngine::Bootstrap::Gamepad::SetMenuKeys(true);
+                    }
+                    else if (rebindDevice == DeviceKind::Joystick && ALTEngine::Bootstrap::Gamepad::PressOf(event) != ALTEngine::Bootstrap::Gamepad::UNBOUND)
+                    {
+                        auto action = static_cast<ALTEngine::Bootstrap::InputAction>(rebindActionIndex);
+                        keyBindings.SetPadBinding(action, ALTEngine::Bootstrap::Gamepad::PressOf(event));
+                        WalkPath((*optionsRootPtr), optionsPath).label = keyBindings.FormatBinding(rebindDevice, action, language);
+                        SfxPlayer::Play(SfxId::MenuSelect, cdDirectory);
+                        awaitingRebind = false;
+                        ALTEngine::Bootstrap::Gamepad::SetMenuKeys(true);
                     }
                     else if (rebindDevice == DeviceKind::Keyboard && event.type == SDL_EVENT_KEY_DOWN)
                     {
@@ -1469,7 +1491,9 @@ namespace ALTEngine::Menu
                 if (awaitingRebind)
                 {
                     bool isMouse = (rebindDevice == ALTEngine::Bootstrap::DeviceKind::Mouse);
-                    std::string promptLine1 = ALTEngine::Bootstrap::Tr(isMouse ? ALTEngine::Bootstrap::StringId::PressAMouseButtonOrWheelToBind
+                    bool isPad = (rebindDevice == ALTEngine::Bootstrap::DeviceKind::Joystick);
+                    std::string promptLine1 = ALTEngine::Bootstrap::Tr(isPad ? ALTEngine::Bootstrap::StringId::PressAPadButtonToBind
+                                                                       : isMouse ? ALTEngine::Bootstrap::StringId::PressAMouseButtonOrWheelToBind
                                                                                 : ALTEngine::Bootstrap::StringId::PressAKeyToBind, language);
                     std::string promptLine2 = "\"" + rebindActionLabel + "\"";
                     std::string promptLine3 = ALTEngine::Bootstrap::Tr(ALTEngine::Bootstrap::StringId::OrEscToCancel, language);

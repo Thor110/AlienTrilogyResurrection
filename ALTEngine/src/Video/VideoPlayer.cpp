@@ -1,6 +1,7 @@
 #include "VideoPlayer.h"
 #include "../Bootstrap/FsUtil.h"
 #include "Bootstrap/AppWindow.h"
+#include "Bootstrap/Gamepad.h"
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -179,7 +180,7 @@ namespace ALTEngine::Video
         while (!stop)
         {
             SDL_Event event;
-            while (SDL_PollEvent(&event))
+            while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
             {
                 if (event.type == SDL_EVENT_QUIT) { closedByUser = true; stop = true; }
                 else if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) { stop = true; }

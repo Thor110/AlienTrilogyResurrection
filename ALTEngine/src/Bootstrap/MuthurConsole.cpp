@@ -11,6 +11,7 @@
 #include <streambuf>
 #include <thread>
 #include <vector>
+#include "Bootstrap/Gamepad.h"
 
 namespace ALTEngine::Bootstrap
 {
@@ -41,7 +42,7 @@ namespace ALTEngine::Bootstrap
         void Pump()
         {
             SDL_Event e;
-            while (SDL_PollEvent(&e))
+            while (ALTEngine::Bootstrap::Gamepad::PollEvent(&e))
             {
                 if (e.type == SDL_EVENT_QUIT) { quitRequested = true; skipTyping = true; }
                 else if (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) { skipTyping = true; }

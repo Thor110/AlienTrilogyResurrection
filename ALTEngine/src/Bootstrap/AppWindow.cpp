@@ -1,4 +1,5 @@
 #include "AppWindow.h"
+#include "Gamepad.h"
 
 namespace ALTEngine::Bootstrap
 {
@@ -20,6 +21,8 @@ namespace ALTEngine::Bootstrap
                 return false;
             }
             sdlInitialized = true;
+            // OURS: gamepads (Controls > Joystick). The game runs without.
+            Gamepad::Init();
         }
 
         window = SDL_CreateWindow("ALTEngine", 1280, 720, SDL_WINDOW_FULLSCREEN);

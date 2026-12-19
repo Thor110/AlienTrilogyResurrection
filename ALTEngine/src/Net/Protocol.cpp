@@ -78,6 +78,7 @@ namespace ALTEngine::Net
                 [](const Leave& m) { return Slot(m.slot); },
                 [](const Ping& m) { return Slot(m.slot); },
                 [](const AtExit& m) { return Slot(m.slot); },
+                [](const Match& m) { return Slot(m.slot) && m.kind >= MatchKind::ExitActive && m.kind < MatchKind::Count; },
                 [](const DiscoverReply& m) { return m.mode < GameMode::Count; },
                 [](const LevelStart& m) { return m.level.size() <= 8; },
                 [](const WorldEvent& m) {
@@ -131,6 +132,7 @@ namespace ALTEngine::Net
                 w.U8(static_cast<uint8_t>(MessageType::Welcome)); w.U8(m.slot); w.Str(m.level, 8);
                 w.U8(static_cast<uint8_t>(m.mode)); w.U16(m.levelSerial);
                 w.U32(m.rules.modernFeatures); w.U8(m.rules.weaponPacing);
+                w.U8(m.lobby ? 1 : 0);
             },
             [&](const Reject& m) {
                 w.U8(static_cast<uint8_t>(MessageType::Reject)); w.U8(static_cast<uint8_t>(m.reason));
@@ -198,6 +200,9 @@ namespace ALTEngine::Net
                 w.U16(m.levelSerial); w.U8(m.kind);
                 w.F32(m.x); w.F32(m.y); w.F32(m.z); w.F32(m.vx); w.F32(m.vy); w.F32(m.vz);
             },
+            [&](const Match& m) {
+                w.U8(static_cast<uint8_t>(MessageType::Match)); w.U16(m.levelSerial); w.U8(m.slot); w.U8(static_cast<uint8_t>(m.kind));
+            },
         }, message);
         return w.out;
     }
@@ -232,6 +237,7 @@ namespace ALTEngine::Net
         {
             Welcome m; m.slot = r.U8(); m.level = r.Str(8); m.mode = static_cast<GameMode>(r.U8()); m.levelSerial = r.U16();
             m.rules.modernFeatures = r.U32(); m.rules.weaponPacing = r.U8();
+            m.lobby = r.U8() != 0;
             result = m; break;
         }
         case MessageType::Reject:
@@ -312,6 +318,11 @@ namespace ALTEngine::Net
         {
             CreatureShot m; m.levelSerial = r.U16(); m.kind = r.U8();
             m.x = r.F32(); m.y = r.F32(); m.z = r.F32(); m.vx = r.F32(); m.vy = r.F32(); m.vz = r.F32();
+            result = m; break;
+        }
+        case MessageType::Match:
+        {
+            Match m; m.levelSerial = r.U16(); m.slot = r.U8(); m.kind = static_cast<MatchKind>(r.U8());
             result = m; break;
         }
         default: return std::nullopt;

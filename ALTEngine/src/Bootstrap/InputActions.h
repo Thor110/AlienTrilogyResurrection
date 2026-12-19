@@ -257,4 +257,32 @@ namespace ALTEngine::Bootstrap
         default: return MOUSE_UNBOUND;
         }
     }
+
+    // GAMEPAD binding defaults (Controls > Joystick; values as Gamepad.h's:
+    // 1 + SDL_GamepadButton, 100 and 101 the triggers, 0 none). OURS: the
+    // original's joystick was two axes and a few buttons. The sticks are not
+    // bound: the left one moves and the right one turns, always. The d-pad
+    // picks the first four weapons, as it would be wasted on moving.
+    inline int DefaultPadBinding(InputAction action)
+    {
+        switch (action)
+        {
+        case InputAction::Fire1: return 101;                                        // right trigger
+        case InputAction::Fire2: return 100;                                        // left trigger
+        case InputAction::Use: return 1 + SDL_GAMEPAD_BUTTON_SOUTH;
+        case InputAction::Jump: return 1 + SDL_GAMEPAD_BUTTON_EAST;
+        case InputAction::Turnaround: return 1 + SDL_GAMEPAD_BUTTON_WEST;
+        case InputAction::NextWeapon: return 1 + SDL_GAMEPAD_BUTTON_NORTH;
+        case InputAction::RunModifier: return 1 + SDL_GAMEPAD_BUTTON_LEFT_SHOULDER;
+        case InputAction::StrafeModifier: return 1 + SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER;
+        case InputAction::RunMode: return 1 + SDL_GAMEPAD_BUTTON_LEFT_STICK;
+        case InputAction::SelectWeapon1: return 1 + SDL_GAMEPAD_BUTTON_DPAD_UP;
+        case InputAction::SelectWeapon2: return 1 + SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
+        case InputAction::SelectWeapon3: return 1 + SDL_GAMEPAD_BUTTON_DPAD_DOWN;
+        case InputAction::SelectWeapon4: return 1 + SDL_GAMEPAD_BUTTON_DPAD_LEFT;
+        case InputAction::WeaponSelectMenu: return 1 + SDL_GAMEPAD_BUTTON_BACK;
+        case InputAction::Pause: return 1 + SDL_GAMEPAD_BUTTON_START;
+        default: return 0;
+        }
+    }
 }

@@ -3,6 +3,7 @@
 #include "AppWindow.h"
 #include "PlatformPaths.h"
 #include "FsUtil.h"
+#include "Gamepad.h"
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -293,7 +294,7 @@ namespace ALTEngine::Bootstrap
             scrollOffset = std::clamp(scrollOffset, 0, maxScroll);
 
             SDL_Event event;
-            while (SDL_PollEvent(&event))
+            while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
             {
                 // Mouse positions come in window units; the layout is in the
                 // renderer's pixels, which differ under display scaling - so

@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 #include <algorithm>
+#include "Bootstrap/Gamepad.h"
 
 namespace ALTEngine::Bootstrap
 {
@@ -33,7 +34,7 @@ namespace ALTEngine::Bootstrap
         while (running)
         {
             SDL_Event event;
-            while (SDL_PollEvent(&event))
+            while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
             {
                 if (event.type == SDL_EVENT_QUIT) { closedByUser = true; running = false; }
                 else if (event.type == SDL_EVENT_KEY_DOWN) { running = false; }

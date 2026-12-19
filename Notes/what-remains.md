@@ -941,7 +941,9 @@ frees the sprite buffers and sheets, which a later Initialize would otherwise ha
 
 The networking, menus, joining, positions, hits and frags are in (zip 93); the players' looks,
 seen shots and F2-F9 chat in zip 94, the original's starts (a random path node) in zip 100. Still to come, roughly in order:
-1. **The score table and the end of a game:** "Minimum game length", the frag table, and what ends a round.
+1. **The score table and the end of a game:** done in update 215 (see its section at the end): the minimum
+   game length, the exit switch, the evacuation, the next map and what is kept. Still open there: the 0x3f
+   chain's effect on L908/L909 seen in play, and the countdown's font.
 2. **Pickups, doors and lifts kept the same on every machine** - each machine runs its own level for now
    (seen shots do break the same glass everywhere).
 3. **L909's sealed start room.** Done in zip 114: the testing patch is undone and both holding rooms
@@ -1542,3 +1544,58 @@ Open from the lists:
   `mapDragging` the hold; events go through SDL_ConvertEventToRenderCoordinates first). Its three strings are after the Testing ones in StringId.h and Strings_English.h.
 - Left open in BUG-REPORTS.md, 12: 1, 4, 16, 22-23 and 24 want detail from the testers; 21 is level data.
 
+## ALTEngine-update-215-344: gamepads, the ARM64 build, the waiting room, and how a deathmatch ends (1.0.1)
+
+**Gamepads (OURS).** `Bootstrap/Gamepad.h/.cpp`. Every event loop calls `Gamepad::PollEvent` in place of
+SDL_PollEvent. In the menus it follows each pad press with a made key event (d-pad and left stick the arrows,
+A and Start Return, B and Back Escape, X Backspace, Y Tab, shoulders and triggers Page Down / Page Up), so no
+screen knows of pads. In play (`SetMenuKeys(false)`, GameplayScreen's `PadInPlay`, on again for the pause menu)
+no keys are made: the bindings (`KeyBindings::GetPadBinding`, config `Key_2_N`, DeviceKind::Joystick; value
+1 + SDL_GamepadButton, 100 and 101 the triggers) are folded into `mergedKeys` as the mouse's are, the left
+stick holds the four move keys past 0.35, and the right stick adds to `pendingMouseYaw` (Turn Speed, config
+`PadTurnSpeed`, slider sentinel -7). Redefine for the pad turns the made keys off while it waits.
+Not done: typing with a pad (names, addresses), rumble, a second player's pad. Tested with SDL's virtual pad
+only, not with real hardware.
+
+**ARM64.** `.github/workflows/build.yml` has `ubuntu-24.04-arm` in its matrix; its artifact is
+ALTEngine-Linux-ARM64, and the patch-notes steps run on the x86-64 Linux job only. Not yet seen to run: the
+workflow has not been run since the change. The source was checked for the usual traps (no x86-only code, files
+read byte by byte, the tests pass with plain char unsigned). The renderer needs Vulkan on Linux (SDL's GPU
+layer); there is no OpenGL ES path, which rules out many cheap handhelds until there is one.
+
+**The waiting room (OURS).** `Session::OpenLobby / InLobby / StartGame`; the Welcome carries `lobby`; StartGame
+is a LevelStart for the level already named, with the serial one up. LevelStart is now said again every second
+in every mode. `MultiplayerLobbyScreen` (Screens/MultiplayerScreens). Protocol version 10.
+
+**How a deathmatch ends**, from the original (state: the minimum-length timer DAT_00248178, exit active
+DAT_00248182, evacuation started DAT_00402d8d and its timer DAT_00402d3c, reached-the-exit DAT_000ace21; the
+timer interrupt at 0x5a87a is 70 a second):
+
+| Rule | Original | Port |
+|---|---|---|
+| Minimum game length, minutes 1-60, x 4200 ticks | 0x16552, 0x16218, FUN_00056d50, 0x118af | `Session::SetMinGameLength`, counted from the level's start |
+| At nought the host shows 173, sets exit active, sends 0x1b on every poll; runs command chain 0x3f on levels 0x2b, 0x2c | FUN_0003b6dc, FUN_000419f0 | Event ExitActive; `Match{ExitActive}`; the chain run on every machine (OURS) |
+| The exit switch (types 0x16, 0x18, 0x1a): nothing unless active, nothing once started; else 0x834 ticks, send 0x1c; no battery | FUN_00036f4c | the switch handler in GameplayScreen; `Session::StartEvacuation` |
+| 0x1c heard: 174, own countdown | 0x55dc8 | Event Evacuate |
+| Countdown: 177 with ticks / 70 + 1 at (0x20, 0x32); sound 0x63 at 0x2bc; at 0 the level is over | FUN_0005703c, 0x5a8c1, 0x5720e | `evacEndsAt` in GameplayScreen |
+| End Level (command 8): level over, send 0x1d, reached-the-exit set | 0x40e72 | `reachedExit`; `Session::ReportLevelOver`; `PlayerInventoryState::reachedNetworkExit` |
+| 0x1d heard while counting: 175, level over. Heard before the countdown: nothing | 0x55e5c | Event Beaten |
+| Scores, then 0x1e until all are ready or 0x348 ticks; next level = this + 1 on each machine | FUN_00010e38 at 0x1187d, FUN_0001560c | `ReportResultsDone`, `AllResultsDone`; the host names the next level (AdvanceLevel) |
+| Level start and respawn: no reset for the one who reached the exit (health made 100); a full reset for all others; the pistol with 15 and 6 either way | FUN_000402f8 at 0x405a9, FUN_000407d0 | `PlayerInventoryState::NetworkStart`, at a deathmatch level's start and in `netRespawn` |
+| Kills kept from map to map; a suicide is -1 | FUN_00056d50, FUN_000563ec | the session's roster and kill table, never cleared by a new level |
+
+Ours, or not settled:
+- After L909 the port goes back to L900. The original adds one with no bound; what it loads was not traced.
+- The host names the next level; the original has each machine count by itself.
+- The countdown's font is not traced (font C is used) and its colour is a green-to-white pulse for the
+  original's run through palette entries 0xbf-0xfe.
+- What chain 0x3f does on L908 and L909 was not looked at in play.
+- A player who reaches the End Level trigger before the switch is thrown ends the level for themself alone, as
+  the original has it, and waits for the host's next level. Whether any map lets that happen is level data.
+- FUN_0003b5a0 (the host, at a level's start: objects scattered to random path nodes, type 7 objects hidden)
+  is not ported; nor is the flag DAT_000a4d64 & 0x20 that skips the reset.
+- Seen in play only with one machine (the host alone, the switch thrown by a test hook since removed): the
+  message, the countdown, the scores, the next map and the loadout. Two machines are covered by the tests
+  (NetTests: the waiting room; the exit switch, thirty seconds and the first one out), not by play.
+
+**Ideas noted, not built:** Notes/procedural-levels.md (levels from sections and seeds).

@@ -147,6 +147,129 @@ TEST_CASE("Net: a host and two players on this machine")
     CHECK(!a.RemoteStates()[ib].has_value());
 }
 
+TEST_CASE("Net: the waiting room holds the players until the host starts the game")
+{
+    N::Session host, early, late;
+    REQUIRE(host.StartHost("Lobby", "902", "Ripley", 0));
+    host.OpenLobby();
+    CHECK(host.InLobby());
+    const auto address = N::Address::Loopback(host.Port());
+    REQUIRE(early.StartJoin(address, "Hicks"));
+    double now = 0.0;
+    Pump({ &host, &early }, now);
+    REQUIRE(early.Connected());
+    CHECK(early.InLobby());
+    const uint16_t before = early.LevelSerial();
+
+    host.StartGame();
+    CHECK(!host.InLobby());
+    Pump({ &host, &early }, now);
+    CHECK(!early.InLobby());
+    CHECK(early.Level() == "902");
+    CHECK(early.LevelSerial() != before);
+    CHECK(early.LevelSerial() == host.LevelSerial());
+
+    // Whoever joins a game already started goes straight in.
+    REQUIRE(late.StartJoin(address, "Hudson"));
+    Pump({ &host, &early, &late }, now);
+    REQUIRE(late.Connected());
+    CHECK(!late.InLobby());
+    CHECK(late.LevelSerial() == host.LevelSerial());
+    // Starting twice is nothing.
+    const uint16_t serial = host.LevelSerial();
+    host.StartGame();
+    CHECK(host.LevelSerial() == serial);
+}
+
+TEST_CASE("Net: a deathmatch ends by the exit switch, thirty seconds and the first one out")
+{
+    N::Session host, a, b;
+    REQUIRE(host.StartHost("Match", "900", "Ripley", 0));
+    host.SetMinGameLength(0);   // clamped to the original's least, a minute
+    CHECK(host.MinGameLength() == 1);
+    const auto address = N::Address::Loopback(host.Port());
+    REQUIRE(a.StartJoin(address, "Hicks"));
+    REQUIRE(b.StartJoin(address, "Hudson"));
+    double now = 0.0;
+    Pump({ &host, &a, &b }, now);
+    REQUIRE(a.Connected());
+    REQUIRE(b.Connected());
+    auto has = [](N::Session& s, N::Event::Kind kind) {
+        bool found = false;
+        for (const auto& e : s.TakeEvents()) { found = found || e.kind == kind; }
+        return found;
+    };
+
+    // Before the time is up the switch does nothing, and nor does a level
+    // ending on one machine.
+    a.StartEvacuation();
+    CHECK(!a.EvacStarted());
+    CHECK(!host.ExitActive());
+
+    // A minute on: the exit switch works, everywhere.
+    now += 61.0;
+    Pump({ &host, &a, &b }, now);
+    CHECK(host.ExitActive());
+    CHECK(a.ExitActive());
+    CHECK(b.ExitActive());
+    CHECK(has(a, N::Event::Kind::ExitActive));
+    (void)host.TakeEvents(); (void)b.TakeEvents();
+
+    // A level over before the countdown is nobody else's business (0x55e5c).
+    N::Session early;
+    REQUIRE(early.StartJoin(address, "Vasquez"));
+    Pump({ &host, &a, &b, &early }, now);
+    REQUIRE(early.Connected());
+    Pump({ &host, &a, &b, &early }, now);
+    early.ReportLevelOver();
+    Pump({ &host, &a, &b, &early }, now);
+    CHECK(!host.LevelOverHere());
+    CHECK(!a.LevelOverHere());
+    early.Stop();
+    Pump({ &host, &a, &b }, now);
+    (void)host.TakeEvents(); (void)a.TakeEvents(); (void)b.TakeEvents();
+
+    // A guest throws it: the others hear, the thrower does not.
+    a.StartEvacuation();
+    CHECK(a.EvacStarted());
+    Pump({ &host, &a, &b }, now);
+    CHECK(host.EvacStarted());
+    CHECK(b.EvacStarted());
+    CHECK(has(host, N::Event::Kind::Evacuate));
+    CHECK(has(b, N::Event::Kind::Evacuate));
+    CHECK(!has(a, N::Event::Kind::Evacuate));
+    // Thrown again, nothing.
+    b.StartEvacuation();
+
+    // The other guest gets out: over for the rest.
+    b.ReportLevelOver();
+    Pump({ &host, &a, &b }, now);
+    CHECK(host.LevelOverHere());
+    CHECK(a.LevelOverHere());
+    CHECK(has(host, N::Event::Kind::Beaten));
+    CHECK(has(a, N::Event::Kind::Beaten));
+    CHECK(!has(b, N::Event::Kind::Beaten));
+
+    // The scores read by all, the host goes on, and the next level starts clean.
+    CHECK(!host.AllResultsDone());
+    host.ReportResultsDone();
+    a.ReportResultsDone();
+    Pump({ &host, &a, &b }, now);
+    CHECK(!host.AllResultsDone());
+    b.ReportResultsDone();
+    Pump({ &host, &a, &b }, now);
+    CHECK(host.AllResultsDone());
+    host.AdvanceLevel("901");
+    Pump({ &host, &a, &b }, now);
+    CHECK(a.Level() == "901");
+    CHECK(b.Level() == "901");
+    CHECK(!a.ExitActive());
+    CHECK(!a.EvacStarted());
+    CHECK(!b.LevelOverHere());
+    CHECK(!host.ExitActive());
+    CHECK(!host.AllResultsDone());
+}
+
 TEST_CASE("Net: a fifth player is turned away, and a silent one times out")
 {
     N::Session host, p1, p2, p3, p4;
@@ -308,8 +431,13 @@ TEST_CASE("Net: the game mode and the co-operative messages survive encoding")
     CHECK(!RoundTrip(r).players[0].atExit);
     // A mode this version doesn't know is refused.
     auto bytes = N::Encode(N::Welcome{ 1, "111", N::GameMode::Coop, 0, {} });
-    bytes[bytes.size() - 8] = 7;   // the mode: before the serial (2) and the rules (5)
+    bytes[bytes.size() - 9] = 7;   // the mode: before the serial (2), the rules (5) and the waiting room's flag (1)
     CHECK(!N::Decode(bytes).has_value());
+    // The waiting room's flag travels.
+    N::Welcome waiting{ 1, "900", N::GameMode::Deathmatch, 0, {} };
+    waiting.lobby = true;
+    CHECK(RoundTrip(waiting).lobby);
+    CHECK(!RoundTrip(N::Welcome{ 1, "900", N::GameMode::Deathmatch, 0, {} }).lobby);
 }
 
 TEST_CASE("Net: co-operative - the level ends only once every player is at the exit")

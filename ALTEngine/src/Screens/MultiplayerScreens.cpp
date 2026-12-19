@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include "Bootstrap/Gamepad.h"
 
 namespace ALTEngine::Screens
 {
@@ -83,7 +84,7 @@ namespace ALTEngine::Screens
         while (running)
         {
             SDL_Event event;
-            while (SDL_PollEvent(&event))
+            while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
             {
                 if (event.type == SDL_EVENT_QUIT) { result.windowClosed = true; running = false; }
                 else if (event.type == SDL_EVENT_KEY_DOWN)
@@ -258,7 +259,7 @@ namespace ALTEngine::Screens
         while (running)
         {
             SDL_Event event;
-            while (SDL_PollEvent(&event))
+            while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
             {
                 if (event.type == SDL_EVENT_QUIT) { result.windowClosed = true; running = false; break; }
 
@@ -396,7 +397,7 @@ namespace ALTEngine::Screens
                 if (coop()) { settings.coopMission = std::clamp(settings.coopMission + delta, 0, PG::CAMPAIGN_LENGTH - 1); }
                 else { settings.startLevel = std::clamp(settings.startLevel + delta, 1, 10); }
                 break;
-            case LENGTH: settings.minGameLength = std::clamp(settings.minGameLength + delta, 1, 99); break;
+            case LENGTH: settings.minGameLength = std::clamp(settings.minGameLength + delta, 1, 60); break;   // minutes, 1-60 as the original (0x16552)
             case LIMIT:
                 settings.playerLimit = std::clamp(settings.playerLimit + delta, ALTEngine::Net::MIN_PLAYER_LIMIT,
                                                   ALTEngine::Net::MAX_PLAYERS);
@@ -419,7 +420,7 @@ namespace ALTEngine::Screens
         while (running)
         {
             SDL_Event event;
-            while (SDL_PollEvent(&event))
+            while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
             {
                 if (event.type == SDL_EVENT_QUIT) { result.windowClosed = true; running = false; break; }
 
@@ -535,7 +536,7 @@ namespace ALTEngine::Screens
             const auto& games = browser.Games();
 
             SDL_Event event;
-            while (SDL_PollEvent(&event))
+            while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
             {
                 if (event.type == SDL_EVENT_QUIT) { result.windowClosed = true; running = false; break; }
                 if (editor.IsEditing())
@@ -649,6 +650,144 @@ namespace ALTEngine::Screens
         }
     }
 
+    MultiplayerLobbyResult MultiplayerLobbyScreen::Run(const std::filesystem::path& cdDirectory, ALTEngine::Net::Session& session)
+    {
+        namespace Net = ALTEngine::Net;
+        MultiplayerLobbyResult result;
+        AppWindow& app = AppWindow::Instance();
+        if (!app.EnsureCreated()) { result.windowClosed = true; return result; }
+        SDL_Renderer* renderer = app.Renderer();
+        int bgW = 0, bgH = 0;
+        SDL_Texture* background = LoadMenuBackground(cdDirectory, renderer, 1, bgW, bgH);
+
+        const bool host = session.GetRole() == Net::Session::Role::Host;
+        // What was said while waiting, the newest last.
+        std::vector<std::string> said;
+        const auto nameOf = [&](int slot) {
+            const auto& entry = session.GetRoster().players[static_cast<size_t>(slot)];
+            return entry.name.empty() ? "PLAYER" + std::to_string(slot + 1) : entry.name;
+        };
+        const auto say = [&](const std::string& line) {
+            said.push_back(line);
+            if (said.size() > 4) { said.erase(said.begin()); }
+        };
+
+        bool running = true;
+        while (running)
+        {
+            SDL_Event event;
+            while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
+            {
+                if (event.type == SDL_EVENT_QUIT) { result.windowClosed = true; running = false; }
+                else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
+                {
+                    if (event.key.key == SDLK_ESCAPE)
+                    {
+                        SfxPlayer::Play(SfxId::MenuBack, cdDirectory);
+                        running = false;
+                    }
+                    else if (host && (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER))
+                    {
+                        SfxPlayer::Play(SfxId::MenuSelect, cdDirectory);
+                        session.StartGame();
+                    }
+                    else if (event.key.scancode >= SDL_SCANCODE_F2 && event.key.scancode <= SDL_SCANCODE_F9)
+                    {
+                        const std::string& text = session.QuickChat(event.key.scancode - SDL_SCANCODE_F2);
+                        if (!text.empty() && session.Connected())
+                        {
+                            session.SendChat(text);
+                            say(nameOf(session.LocalSlot()) + ": " + text);
+                        }
+                    }
+                }
+            }
+            if (!running) { break; }
+
+            session.Update(static_cast<double>(SDL_GetTicks()) / 1000.0);
+            for (const auto& e : session.TakeEvents())
+            {
+                if (e.kind == Net::Event::Kind::Chat && e.chat.slot < Net::MAX_PLAYERS)
+                {
+                    say(nameOf(e.chat.slot) + ": " + e.chat.text);
+                }
+                else if (e.kind == Net::Event::Kind::PlayerJoined) { SfxPlayer::Play(SfxId::MenuSelect, cdDirectory); }
+                else if (e.kind == Net::Event::Kind::PlayerLeft) { SfxPlayer::Play(SfxId::MenuBack, cdDirectory); }
+            }
+            // The host has gone, or has started the game.
+            if (!session.Connected()) { break; }
+            if (!session.InLobby()) { result.started = true; break; }
+
+            DrawMenuBackground(renderer, background, bgW, bgH);
+            DrawNetworkedComputersModel(renderer, cdDirectory);
+            const int scale = ComputeMenuScale(renderer);
+            const int lineHeight = TextHeight(scale) + scale * 6;
+            const int margin = scale * 8;
+            int windowW = 0, windowH = 0;
+            SDL_GetRenderOutputSize(renderer, &windowW, &windowH);
+            const auto centred = [&](const std::string& text, int y, const Color& colour) {
+                DrawBitmapText(renderer, text, (windowW - TextWidth(text, scale)) / 2, y, scale, colour);
+            };
+
+            centred("WAITING FOR PLAYERS", margin, COLOR_CURSOR);
+            int y = margin + lineHeight * 2;
+            if (!session.GameName().empty()) { centred(session.GameName(), y, COLOR_WHITE); y += lineHeight; }
+            {
+                // Deathmatch's levels are 1-10 (L900-L909); a story mission
+                // goes by its own number.
+                const std::string& digits = session.Level();
+                std::string levelText = digits;
+                if (!session.Coop() && digits.size() == 3 && digits.compare(0, 2, "90") == 0)
+                {
+                    levelText = std::to_string(digits[2] - '0' + 1);
+                }
+                else if (digits.size() == 3)
+                {
+                    levelText = digits.substr(0, 1) + "." + digits.substr(1, 1) + "." + digits.substr(2, 1);
+                }
+                centred(std::string(Net::GameModeName(session.Mode())) + "   LEVEL " + levelText, y, COLOR_CURSOR);
+                y += lineHeight * 2;
+            }
+
+            const auto& roster = session.GetRoster();
+            int count = 0;
+            const int listX = windowW / 2 - TextWidth("0  ", scale) - TextWidth(std::string(Net::MAX_NAME, 'W'), scale) / 2;
+            for (int slot = 0; slot < Net::MAX_PLAYERS; ++slot)
+            {
+                const auto& entry = roster.players[static_cast<size_t>(slot)];
+                if (!entry.used) { continue; }
+                ++count;
+                std::string line = std::to_string(slot + 1) + "  " + nameOf(slot);
+                if (slot == 0) { line += "  (HOST)"; }
+                DrawBitmapText(renderer, line, listX, y, scale, slot == session.LocalSlot() ? COLOR_WHITE : COLOR_CURSOR);
+                y += lineHeight;
+            }
+            y += lineHeight;
+            if (host)
+            {
+                centred(std::to_string(count) + " OF " + std::to_string(session.PlayerLimit()) + " PLAYERS"
+                            + (session.BotsWanted() > 0 ? ", AND " + std::to_string(session.BotsWanted()) + " BOTS WHEN IT STARTS" : std::string()),
+                        y, COLOR_DIM);
+                y += lineHeight;
+            }
+            y += lineHeight;
+            for (const std::string& line : said)
+            {
+                centred(line, y, COLOR_DIM);
+                y += lineHeight;
+            }
+
+            const std::string prompt = host ? "ENTER: START THE GAME     ESC: CANCEL"
+                                            : "WAITING FOR THE HOST TO START     ESC: LEAVE";
+            centred(prompt, windowH - margin - lineHeight, host ? LerpColor(COLOR_CURSOR, COLOR_WHITE, PulsePhase()) : COLOR_CURSOR);
+
+            SDL_RenderPresent(renderer);
+            SDL_Delay(10);
+        }
+        if (background) { SDL_DestroyTexture(background); }
+        return result;
+    }
+
     bool MultiplayerNoticeScreen::Run(const std::filesystem::path& cdDirectory, const std::string& title, const std::string& text)
     {
         AppWindow& app = AppWindow::Instance();
@@ -662,7 +801,7 @@ namespace ALTEngine::Screens
         while (waiting)
         {
             SDL_Event event;
-            while (SDL_PollEvent(&event))
+            while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
             {
                 if (event.type == SDL_EVENT_QUIT) { open = false; waiting = false; }
                 else if ((event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)

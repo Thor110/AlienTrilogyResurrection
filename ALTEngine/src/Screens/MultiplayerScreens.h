@@ -6,6 +6,8 @@
 
 #include "../Net/Protocol.h"
 
+namespace ALTEngine::Net { class Session; }
+
 namespace ALTEngine::Screens
 {
     // What the multiplayer menus hold. main.cpp keeps the name, look and
@@ -119,6 +121,23 @@ namespace ALTEngine::Screens
     {
     public:
         static bool Run(const std::filesystem::path& cdDirectory, const std::string& title, const std::string& text);
+    };
+
+    // THE WAITING ROOM. OURS (asked for by the testers): before a game's
+    // first level the host and whoever has joined wait here, seeing who is
+    // in, until the host starts the game. Enter starts it (the host's only);
+    // Escape leaves, which for the host ends the game. F2-F9 send the
+    // messages set in Multiplayer Options. The session is kept alive here.
+    struct MultiplayerLobbyResult
+    {
+        bool windowClosed = false;
+        bool started = false;   // the game is on; false: left, or the host went
+    };
+
+    class MultiplayerLobbyScreen
+    {
+    public:
+        static MultiplayerLobbyResult Run(const std::filesystem::path& cdDirectory, ALTEngine::Net::Session& session);
     };
 
     // What to tell a player whose join was refused or not answered.

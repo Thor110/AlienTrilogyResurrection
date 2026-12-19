@@ -34,6 +34,9 @@ namespace ALTEngine::Net
             CreatureHit,    // co-operative guest: a creature hurt us - `creatureHit`
             CreatureShot,   // co-operative guest: a creature fired - `creatureShot`
             Throw,          // another player threw a grenade or charge - `thrown`
+            ExitActive,     // deathmatch: the exit switch works now (the original's message 173)
+            Evacuate,       // deathmatch: another player threw it - thirty seconds (174)
+            Beaten,         // deathmatch: the level is over, `slot` got out or ran out of time (175)
         };
         Kind kind = Kind::RosterChanged;
         uint8_t slot = 0;
@@ -134,6 +137,40 @@ namespace ALTEngine::Net
         bool LevelOver() const { return levelEnded; }
         // Host: the level now being played; empty when the campaign is over.
         void AdvanceLevel(const std::string& levelDigits);
+
+        // DEATHMATCH'S END, as the original's (Protocol.h's Match; rules and
+        // addresses in Notes/what-remains.md).
+        //   The host counts the minimum game length down from the level's
+        //   start; at nought the exit switch works (ExitActive, everyone).
+        //   Whoever throws it calls StartEvacuation: everyone has thirty
+        //   seconds, each counted on their own machine from when they hear.
+        //   The first player whose level ends - at the End Level trigger or
+        //   out of time - calls ReportLevelOver, and it is over for all who
+        //   were counting (Beaten).
+        //   After the scores each machine calls ReportResultsDone; the host
+        //   goes on (AdvanceLevel) once AllResultsDone, or tired of waiting.
+        static constexpr int MIN_GAME_MINUTES = 1, MAX_GAME_MINUTES = 60;   // 0x16552
+        static constexpr double EVACUATE_SECONDS = 30.0;                     // 0x834 ticks at 70 a second
+        static constexpr double RESULTS_WAIT_SECONDS = 12.0;                 // 0x348 ticks
+        static constexpr double MATCH_RESEND_SECONDS = 0.25;
+        void SetMinGameLength(int minutes);
+        int MinGameLength() const { return minGameMinutes; }
+        bool ExitActive() const { return exitActive; }
+        bool EvacStarted() const { return evacStarted; }
+        bool LevelOverHere() const { return levelOverHere; }
+        void StartEvacuation();
+        void ReportLevelOver();
+        void ReportResultsDone();
+        bool AllResultsDone() const;
+
+        // THE WAITING ROOM. OURS. A host opens it before the first level:
+        // those who join wait there with the host (Screens'
+        // MultiplayerLobbyScreen) until StartGame, which is a LevelStart for
+        // the level already named. A game once started has none; whoever
+        // joins later goes straight in, as before.
+        void OpenLobby() { if (role == Role::Host) { lobby = true; } }
+        bool InLobby() const { return lobby; }
+        void StartGame();
         // Goes up by one with each level the game moves on to.
         uint16_t LevelSerial() const { return levelSerial; }
 
@@ -192,6 +229,12 @@ namespace ALTEngine::Net
         GameMode mode = GameMode::Deathmatch;
         Bootstrap::SessionRules rules;
         uint16_t levelSerial = 0;
+        int minGameMinutes = 2;
+        double levelStartedAt = -1.0, lastMatchSend = -1.0;
+        bool exitActive = false, evacStarted = false, levelOverHere = false, resultsDone = false;
+        void ApplyMatch(const Match& match);
+        void SayMatch(MatchKind kind);
+        bool lobby = false;
         bool levelEnded = false;
         bool atExitWanted = false;
         double lastAtExitTry = -1.0;
@@ -205,7 +248,7 @@ namespace ALTEngine::Net
         void HitBot(uint8_t attacker, uint8_t target, int16_t damage);
         // `worldAcked`: the level's events this guest has; `worldApplied`:
         // the guest's own events taken into the level's list.
-        struct Peer { bool used = false; Address address; double lastHeard = 0.0; uint32_t worldAcked = 0; uint32_t worldApplied = 0; };
+        struct Peer { bool used = false; Address address; double lastHeard = 0.0; uint32_t worldAcked = 0; uint32_t worldApplied = 0; bool resultsDone = false; };
         // Host: the level's events, in order (an event's seq is its place + 1).
         std::vector<WorldEvent> worldLog;
         // Guest: the level's events applied, and our own not yet taken.

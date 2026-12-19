@@ -198,6 +198,10 @@ namespace ALTEngine::Bootstrap
         DescAutoMapperZoom,
         AutoMapperZoomEnter,
         AutoMapperZoomKeys,
+        // Controls > Joystick (a gamepad). OURS.
+        PressAPadButtonToBind,
+        PadTurnSpeed,
+        DescJoystick,
 
 
         // The original game's own text, extracted from LANGUAGE/*.BIN. The

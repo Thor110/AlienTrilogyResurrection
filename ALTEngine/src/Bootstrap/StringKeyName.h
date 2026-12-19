@@ -160,6 +160,9 @@ namespace ALTEngine::Bootstrap
         case StringId::DescAutoMapperZoom: return "DescAutoMapperZoom";
         case StringId::AutoMapperZoomEnter: return "AutoMapperZoomEnter";
         case StringId::AutoMapperZoomKeys: return "AutoMapperZoomKeys";
+        case StringId::PressAPadButtonToBind: return "PressAPadButtonToBind";
+        case StringId::PadTurnSpeed: return "PadTurnSpeed";
+        case StringId::DescJoystick: return "DescJoystick";
         case StringId::DescLevelTimer: return "DescLevelTimer";
         case StringId::AssessmentTime: return "AssessmentTime";
         case StringId::AssessmentRun: return "AssessmentRun";
@@ -513,6 +516,9 @@ namespace ALTEngine::Bootstrap
         if (name == "DescAutoMapperZoom") { return StringId::DescAutoMapperZoom; }
         if (name == "AutoMapperZoomEnter") { return StringId::AutoMapperZoomEnter; }
         if (name == "AutoMapperZoomKeys") { return StringId::AutoMapperZoomKeys; }
+        if (name == "PressAPadButtonToBind") { return StringId::PressAPadButtonToBind; }
+        if (name == "PadTurnSpeed") { return StringId::PadTurnSpeed; }
+        if (name == "DescJoystick") { return StringId::DescJoystick; }
         if (name == "DescLevelTimer") { return StringId::DescLevelTimer; }
         if (name == "AssessmentTime") { return StringId::AssessmentTime; }
         if (name == "AssessmentRun") { return StringId::AssessmentRun; }

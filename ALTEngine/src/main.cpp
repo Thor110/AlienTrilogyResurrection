@@ -52,6 +52,7 @@
 #include "Game/SaveGame.h"
 #include "Video/OverrideVideo.h"
 #include "Video/VideoPlayer.h"
+#include "Bootstrap/Gamepad.h"
 
 using namespace ALTEngine::Bootstrap;
 using namespace ALTEngine::Formats;
@@ -647,17 +648,53 @@ int main(int, char**)
                             return false;
                         }
                     }
-                    // Deathmatch is one map; co-operative goes on while every
-                    // player finishes the level together.
-                    if (played.outcome != GameplayOutcome::LevelComplete || !session.Coop() || !session.Connected())
+                    // A game goes on while its levels are finished: a deathmatch
+                    // by someone getting out (or the time running out),
+                    // co-operative by every player reaching the exit together.
+                    // Leaving by the menu ends it here, after the scores
+                    // (0x117f1).
+                    if (played.outcome != GameplayOutcome::LevelComplete || !session.Connected())
                     {
                         session.Stop();
                         return true;
                     }
 
+                    // DEATHMATCH: THE NEXT MAP (FUN_00010e38, 0x1187d on). The
+                    // scores have been read; each machine says so, and the game
+                    // goes on once all have, or after twelve seconds (0x348
+                    // ticks). The original has every machine count up to the
+                    // next level by itself; here the host names it, as for a
+                    // co-operative game. OURS: after the tenth map comes the
+                    // first again - the original tests no bound there.
+                    if (!session.Coop())
+                    {
+                        session.ReportResultsDone();
+                        if (session.GetRole() == ALTEngine::Net::Session::Role::Host)
+                        {
+                            const Uint64 waitStart = SDL_GetTicks();
+                            while (!session.AllResultsDone()
+                                   && static_cast<double>(SDL_GetTicks() - waitStart) / 1000.0 < ALTEngine::Net::Session::RESULTS_WAIT_SECONDS)
+                            {
+                                SDL_Event event;
+                                while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
+                                {
+                                    if (event.type == SDL_EVENT_QUIT) { session.Stop(); return false; }
+                                }
+                                keepAlive();
+                                SDL_Delay(10);
+                            }
+                            const int map = (digits.size() == 3 && digits[2] >= '0' && digits[2] <= '9') ? digits[2] - '0' : 0;
+                            const std::string nextDigits = "90" + std::to_string((map + 1) % 10);
+                            std::cout << "Deathmatch: level " << digits << " done, next " << nextDigits << "\n";
+                            session.AdvanceLevel(nextDigits);
+                            continue;
+                        }
+                    }
+
                     // The assessment, as after any story mission: this player's
                     // own (the creatures and objects are everyone's, the
                     // secrets their own), tagged as a co-operative game.
+                    if (session.Coop())
                     {
                         const int index = PG::CampaignIndex(digits);
                         const auto assessment = PG::Assess(played.tally, index);
@@ -681,7 +718,7 @@ int main(int, char**)
                     // never the same one again - a mission failed on one
                     // machine is not failed for all, as each runs its own
                     // creatures.
-                    if (session.GetRole() == ALTEngine::Net::Session::Role::Host)
+                    if (session.GetRole() == ALTEngine::Net::Session::Role::Host)   // (co-operative: a deathmatch's host has gone on above)
                     {
                         std::string nextDigits;
                         const int index = PG::CampaignIndex(digits);
@@ -710,7 +747,7 @@ int main(int, char**)
                         while (session.LevelSerial() == serial && session.Connected())
                         {
                             SDL_Event event;
-                            while (SDL_PollEvent(&event))
+                            while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
                             {
                                 if (event.type == SDL_EVENT_QUIT) { session.Stop(); return false; }
                                 if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) { leave = true; }
@@ -722,7 +759,7 @@ int main(int, char**)
                         }
                         if (leave || !session.Connected() || session.Level().empty())
                         {
-                            if (session.Connected() && session.Level().empty()) { std::cout << "Co-operative: the campaign is over\n"; }
+                            if (session.Coop() && session.Connected() && session.Level().empty()) { std::cout << "Co-operative: the campaign is over\n"; }
                             session.Stop();
                             return true;
                         }
@@ -804,12 +841,22 @@ int main(int, char**)
                         session.SetRules(hostRules);
                     }
                     session.SetPlayerLimit(mpSettings.playerLimit);
+                    // Deathmatch: how long before the exit switch works.
+                    session.SetMinGameLength(mpSettings.minGameLength);
                     // No bots in a co-operative game (for now).
                     session.SetBots(coop ? 0 : mpSettings.botCount, mpSettings.botSkill);
                     std::cout << "Multiplayer: hosting " << ALTEngine::Net::GameModeName(mode) << ", level " << digits
                               << " on port " << session.Port() << ", up to " << session.PlayerLimit() << " players, "
                               << session.BotsWanted() << " bots\n";
                     session.SetQuickChat(mpSettings.messages);
+                    // The waiting room: whoever joins is seen there, and the
+                    // host starts the game.
+                    session.OpenLobby();
+                    {
+                        const MultiplayerLobbyResult lobby = MultiplayerLobbyScreen::Run(cdDirectory, session);
+                        if (lobby.windowClosed) { session.Stop(); windowClosed = true; inMultiplayerMenu = false; break; }
+                        if (!lobby.started) { session.Stop(); break; }
+                    }
                     if (!playMultiplayer(session)) { windowClosed = true; inMultiplayerMenu = false; }
                     break;
                 }
@@ -829,7 +876,7 @@ int main(int, char**)
                     while (waiting)
                     {
                         SDL_Event event;
-                        while (SDL_PollEvent(&event))
+                        while (ALTEngine::Bootstrap::Gamepad::PollEvent(&event))
                         {
                             if (event.type == SDL_EVENT_QUIT) { windowClosed = true; waiting = false; }
                             else if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) { waiting = false; }
@@ -862,6 +909,23 @@ int main(int, char**)
                     std::cout << "Multiplayer: in as player " << session.LocalSlot() + 1 << ", "
                               << ALTEngine::Net::GameModeName(session.Mode()) << ", level " << session.Level() << "\n";
                     session.SetQuickChat(mpSettings.messages);
+                    // A game not yet started: wait with the others.
+                    if (session.InLobby())
+                    {
+                        const MultiplayerLobbyResult lobby = MultiplayerLobbyScreen::Run(cdDirectory, session);
+                        if (lobby.windowClosed) { session.Stop(); windowClosed = true; inMultiplayerMenu = false; break; }
+                        if (!lobby.started)
+                        {
+                            const bool hostWent = !session.Connected();
+                            session.Stop();
+                            if (hostWent && !MultiplayerNoticeScreen::Run(cdDirectory, "THE GAME WAS CANCELLED", "THE HOST LEFT BEFORE THE GAME STARTED."))
+                            {
+                                windowClosed = true;
+                                inMultiplayerMenu = false;
+                            }
+                            break;
+                        }
+                    }
                     if (!playMultiplayer(session)) { windowClosed = true; inMultiplayerMenu = false; }
                     break;
                 }

@@ -27,6 +27,10 @@ taken up would be a Modern option, off until turned on, since none is the origin
 
 He also offered to make such changes himself if there were an editor.
 
+## Procedural levels (Edward, December 2026)
+
+Levels cut into sections and built anew from a seed: Notes/procedural-levels.md. Ideas only.
+
 ## From the bug lists
 
 - **Night vision as its own entry in the weapon menu**, as the PlayStation version has (the DOS original shares

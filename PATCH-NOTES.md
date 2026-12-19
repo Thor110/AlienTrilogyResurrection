@@ -12,6 +12,43 @@ options (Options > Modern) are the deliberate departures, each one off until you
 
 Everything since 1.0.0 (the build sent to testers on 22 November 2026).
 
+### New
+
+- **Gamepads.** A pad now plays the whole game. In the menus the d-pad or left stick moves, A selects, B or
+  Back goes back, Start is Enter, and the shoulders or triggers are Page Up and Page Down (they size the pause
+  menu's map with Auto Mapper Zoom on). In play the left stick moves and the right stick turns; with Free Look
+  on it looks up and down too, and without it the stick's up and down are the original's Look Up and Look Down
+  keys. The buttons are set under Options > Controls > Joystick, which is no longer greyed out: Redefine,
+  Restore Defaults and a Turn Speed slider. As they come: right trigger fires, left trigger is Fire 2, A is Do
+  / Use, B jumps (with Player Jumping on), X turns round, Y is the next weapon, LB runs, RB is the strafe
+  modifier, the left stick pressed in is Run Mode, the d-pad picks weapons 1 to 4, Back opens the weapon menu
+  and Start pauses. A pad cannot type a name or an address; that still needs a keyboard.
+- **A waiting room for multiplayer.** Start Multiplayer Game now opens a room that lists who has joined, and
+  the game begins when the host presses Enter. Those who join wait there too, and F2 to F9 send your messages.
+  Joining a game already under way goes straight in, as before.
+- **An ARM64 Linux build.** The build workflow now also builds and tests on a 64-bit ARM Linux machine
+  (artifact `ALTEngine-Linux-ARM64`), for ARM boards and handhelds. The 3D view needs Vulkan on Linux, so a
+  device without a working Vulkan driver will not draw the levels.
+
+### Closer to the original: how a deathmatch ends
+
+Read from the original's code. Until now a deathmatch was one map with no end.
+
+- **Minimum game length** (Start Multiplayer Game, 1 to 60 minutes, 2 unless changed) now does what it says.
+  When it is up, everyone is told "The exit switch is now active!". Before that the level's exit switch does
+  nothing. It needs no battery in a network game.
+- **Throwing the switch** gives everyone thirty seconds, counted on screen, with a warning sound at ten.
+- **The first player out ends the level for everyone**: "Someone beat you out!!". So does anyone's count
+  reaching nought, wherever they stand.
+- **Then the scores, and the next map.** The game goes on to the next of the ten maps (after the tenth, the
+  first again, which is ours: the original has no map after the tenth), and the kills go on counting from map
+  to map.
+- **What you keep.** Only the player who reached the exit keeps their weapons, ammunition and armour, with
+  health made up to 100. Everyone else starts the next map with the pistol alone. Every player starts every
+  map with 15 rounds loaded and 6 magazines.
+- **Dying in a deathmatch loses what you carried**: you come back with the pistol, 15 rounds and 6 magazines,
+  no armour, as the original has it. Before, you kept everything.
+
 ### New Modern option
 
 - **Auto Mapper Zoom** (Options > Modern, off until turned on). The weapon menu's map can be made larger and
