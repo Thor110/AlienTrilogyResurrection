@@ -47,7 +47,7 @@ class Cat:
             m=lab==k; zz,xx=np.nonzero(m)
             d=dict(id=k,kind=kind,cells=int(m.sum()),x0=int(xx.min()),x1=int(xx.max()),z0=int(zz.min()),z1=int(zz.max()))
             d['floors']=sorted(set(L.floor[m].tolist())); d['clear']=int(np.median((L.ceil-L.floor)[m]))
-            d['ramp']=int(((L.attr[m]>=45)&(L.attr[m]<=56)).sum()); d['vent']=int((L.attr[m]==6).sum()); d['liquid']=int(((L.attr[m]==8)|(L.attr[m]==9)).sum())
+            d['ramp']=int(((L.attr[m]>=45)&(L.attr[m]<=56)).sum()); d['vent']=int(L.duct[m].sum()); d['liquid']=int(((L.attr[m]==8)|(L.attr[m]==9)).sum())
             d['lifts']=sorted(set(s.lc[m][s.lc[m]>=0].tolist()))
             inside=lambda o:0<=o['z']<H and 0<=o['x']<W and lab[o['z'],o['x']]==k
             d['creatures']=[o['type'] for o in L.j['creatures'] if inside(o) and o['type'] in CREATURES]
@@ -110,7 +110,7 @@ class Cat:
         img=Image.fromarray(im.astype(np.uint8)[:,::-1]); d=ImageDraw.Draw(img)
         fx=lambda x:(W*P-x)   # the picture is mirrored so that signs read the right way
         if marks:
-            vz,vx=np.nonzero((L.attr==6)&(lab>0))
+            vz,vx=np.nonzero(L.duct&(lab>0))
             for z,x in zip(vz,vx): d.rectangle((fx((x+1)*P)+1,z*P+1,fx(x*P)-2,(z+1)*P-2),outline=(190,120,60))
             for o in L.j['creatures']:
                 if 0<=o['z']<H and 0<=o['x']<W and lab[o['z'],o['x']]:

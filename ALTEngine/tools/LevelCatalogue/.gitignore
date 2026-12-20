@@ -2,3 +2,5 @@ data
 out
 web
 __pycache__
+*.MAP
+*_plan.png

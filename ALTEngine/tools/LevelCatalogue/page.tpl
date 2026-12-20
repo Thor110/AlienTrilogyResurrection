@@ -107,7 +107,7 @@ dialog figcaption{padding:10px 14px;font-size:.9rem;display:flex;justify-content
         <span class="sw" style="background:#ff3c3c;border-radius:50%;width:12px"></span><span>a creature</span>
         <span class="sw" style="background:#50dcff;width:12px"></span><span>a pickup</span>
         <span class="sw" style="border:2px solid #ffa000;box-sizing:border-box"></span><span>a lift platform</span>
-        <span class="sw" style="border:1px solid #be783c;box-sizing:border-box;width:12px"></span><span>a vent cell</span>
+        <span class="sw" style="border:1px solid #be783c;box-sizing:border-box;width:12px"></span><span>a vent shaft cell</span>
         <span class="sw" style="background:#ff96dc;width:12px;clip-path:polygon(50% 0,100% 100%,0 100%)"></span><span>a steam or flame jet</span>
       </div>
       <p class="dim" style="font-size:.9rem">The pictures are mirrored left to right against the game's own map so that floor numbers and signs read the right way.</p>
@@ -142,7 +142,7 @@ dialog figcaption{padding:10px 14px;font-size:.9rem;display:flex;justify-content
   <div class="two">
     <div style="display:flex;flex-direction:column;gap:14px">
       <h3>Vents and jets</h3>
-      <p>{{VENTCELLS}} vent cells in {{VENTPIECES}} pieces: the brown squares on the game's own map. They stay where the designer put them inside the piece.</p>
+      <p>{{VENTCELLS}} vent shaft cells in {{VENTPIECES}} pieces: the low runs, where the ceiling is 24 to 28 units above the floor against 36 to 48 in a corridor. They stay where the designer put them inside the piece.</p>
       <p>{{JETS}} steam and flame jets in {{JETPIECES}} pieces, level and upright. A jet is a record like a creature, with its own switch-off trigger, so it moves with its piece and its trigger moves with it.</p>
       <h3>Queen chambers</h3>
       <p>Three, in 1.6.2, 2.6.3 and 3.9.1. Each is a piece of its own kind, used whole. The queen's death runs the commands that end the level, so a chamber is a ready-made finale: the last piece of the last level of a run.</p>
@@ -185,7 +185,30 @@ dialog figcaption{padding:10px 14px;font-size:.9rem;display:flex;justify-content
   <div class="col"><span class="eyebrow">Proof that they join</span><h2>Layouts built from the pieces</h2>
   <p>A trial assembler takes a seed, starts from a level's start piece, and keeps attaching pieces whose openings match, turning them through quarter turns, never overlapping, until it has enough. A door is only hung on a piece from its own texture set. Then it places an exit and caps what is left with one-opening rooms. Same seed, same layout.</p></div>
   <div class="gens">{{GENS}}</div>
-  <p class="note">These are pictures only. The assembler places floor plans; it does not yet build a level file, carry the scripts, or set heights. Red squares are openings it could not cap. Creatures and pickups are not drawn. It shows that the openings match and that the result looks like the game, not that it plays.</p>
+  <p class="note">These four are pictures only, with pieces from many levels. Red squares are openings it could not cap. Creatures and pickups are not drawn. They show that the openings match and that the result looks like the game. The next section is the part that plays.</p>
+</section>
+
+<section>
+  <div class="col"><span class="eyebrow">Proof that they play</span><h2>Real level files from the pieces</h2>
+  <p>The assembler's plan is now written out as a level file in the original's own format, and the game loads and plays it. Each piece brings its cells and faces, its objects, creatures, pickups and doors, its scripts and its path nodes. A piece is raised or lowered so that floors meet, and turned by quarter turns where that helps. An opening that nothing joins is walled up.</p></div>
+  <div class="gens">
+    <figure class="gen"><button class="shot" data-img="img/join_111_3.jpg" data-cap="Seed 3: 10 pieces of 1.1.1, six of them turned"><img loading="lazy" src="img/join_111_3.jpg" alt="Plan of a level joined from ten pieces of level 1.1.1"></button>
+    <figcaption><b>1.1.1 · seed 3</b> 10 pieces, 6 turned, 39 by 46 cells, 2 doors, 1 creature. Played: the door, the corridor, the steps and the room above them.</figcaption></figure>
+    <figure class="gen"><button class="shot" data-img="img/join_111_8.jpg" data-cap="Seed 8: 11 pieces of 1.1.1, nine of them turned"><img loading="lazy" src="img/join_111_8.jpg" alt="Plan of a level joined from eleven pieces of level 1.1.1"></button>
+    <figcaption><b>1.1.1 · seed 8</b> 11 pieces, 9 turned, 39 by 38 cells, 3 doors, 3 creatures, 14 objects.</figcaption></figure>
+    <figure class="gen"><button class="shot" data-img="img/join_111_6.jpg" data-cap="Seed 6: 15 pieces of 1.1.1, eight of them turned"><img loading="lazy" src="img/join_111_6.jpg" alt="Plan of a level joined from fifteen pieces of level 1.1.1"></button>
+    <figcaption><b>1.1.1 · seed 6</b> 15 pieces, 8 turned, 70 by 40 cells, 4 doors, 12 creatures, 19 objects.</figcaption></figure>
+    <figure class="gen"><button class="shot" data-img="img/join_play.jpg" data-cap="Seed 3 in ALTEngine: past the start door, and the room at the top of the steps"><img loading="lazy" src="img/join_play.jpg" alt="Two views from inside the joined level, running in ALTEngine"></button>
+    <figcaption><b>Seed 3 in the engine</b> Past the start door, and the room at the top of the steps.</figcaption></figure>
+  </div>
+  <ul class="plain">
+    <li><b>What turning changes.</b> Vertices and cells, and everything that names a direction: stairs and ramps, diagonal walls, the facing of creatures and objects, a door's line, the start angle. Stairs were checked against the game's own floor-height rule in all four turns.</li>
+    <li><b>All twelve seeds tried on 1.1.1 end at an exit that can be walked to.</b> Without turning it was about half. Two of the files were played in the engine, part of the way.</li>
+    <li><b>One source level per file so far.</b> Mixing levels needs their textures, lights and door models merged, within the five-page limit.</li>
+    <li><b>Lift pieces are never turned.</b> A lift's platform is drawn from its first cell with no turn of its own. The same goes for objects wider than one cell.</li>
+    <li><b>128 cells each way at most.</b> Coordinates in a level file are 16-bit. Larger worlds need a wider format of our own, or levels in parts.</li>
+    <li><b>A locked door whose switch was left behind is hung unlocked,</b> so that a route is never shut for good.</li>
+  </ul>
 </section>
 
 <section>
@@ -193,7 +216,7 @@ dialog figcaption{padding:10px 14px;font-size:.9rem;display:flex;justify-content
   <div class="scroll"><table><thead><tr><th>Component</th><th>How it is carried</th><th>State</th></tr></thead><tbody>
   <tr><td>Floor, walls, ceiling</td><td>The cells and every face standing on them, moved and turned together. Ramp and diagonal-wall codes are turned with them.</td><td>Cells catalogued. Faces not yet split per piece.</td></tr>
   <tr><td>Doors</td><td>Each is its own piece with its lock, its frame and its texture set: {{NDOORS}} in all, 20 opened by a switch elsewhere, 6 shot open.</td><td>Catalogued</td></tr>
-  <tr><td>Vents and jets</td><td>Vent cells stay in their piece. Steam and flame jets move with it, with the trigger that shuts them off.</td><td>Catalogued</td></tr>
+  <tr><td>Vents and jets</td><td>Vent shafts stay in their piece. Steam and flame jets move with it, with the trigger that shuts them off.</td><td>Catalogued</td></tr>
   <tr><td>Queen chambers</td><td>Three, each a finale piece: the queen's death ends the level.</td><td>Catalogued</td></tr>
   <tr><td>Creatures, eggs, pickups, crates</td><td>Listed per piece as the level designer placed them. The generator can keep them, thin them or swap them by difficulty.</td><td>Catalogued</td></tr>
   <tr><td>Switches and triggers</td><td>Each trigger's chain of commands is followed to what it acts on. {{TRIGLOCAL}} of {{TRIGALL}} stay inside one piece and travel with it. The rest reach another piece: a switch here, a door there.</td><td>Followed for doors, lifts, pickups, creatures. Lights not yet.</td></tr>
@@ -246,7 +269,7 @@ dialog figcaption{padding:10px 14px;font-size:.9rem;display:flex;justify-content
   <span class="eyebrow">Order of work</span><h2>What gets built, in order</h2>
   <ol class="rules">
     <li><b>The catalogue is gone through by hand.</b><span class="dim">Pieces accepted, renamed, merged or refused, favourites marked. The halls and set pieces most need an eye; the rules get the corridors right on their own.</span></li>
-    <li><b>Cut the faces, not only the cells.</b><span class="dim">Give each piece its own geometry, and build one joined level file from two pieces. Walk through the join in the game.</span></li>
+    <li><b>Cut the faces, not only the cells.</b><span class="dim">Done for one level at a time, with turning: see the joined levels above. Next: pieces from different levels in one file, and lifts.</span></li>
     <li><b>The generator proper, in the engine.</b><span class="dim">Heights, scripts renumbered, path nodes rebuilt, a guaranteed route from start to exit, locks before their doors.</span></li>
     <li><b>The seed screen and campaigns.</b><span class="dim">Then co-op and deathmatch on generated maps.</span></li>
     <li><b>Export to the original format.</b></li>

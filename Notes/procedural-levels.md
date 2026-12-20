@@ -115,7 +115,9 @@ enemies vary.
   Deploy from a branch > `main`, folder `/docs`). `python3 page.py ../../../docs` in
   `ALTEngine/tools/LevelCatalogue` writes it again from the figures. The pictures are top-down drawings of the
   levels, made from the game's data.
-- **Vents.** 724 vent cells (cell attribute 6, the brown squares on the game's map) in 172 pieces; they stay in
+- **Vents.** Corrected in update 219: the 724 cells first counted here (cell attribute 6, the brown squares on
+  the game's map) are the cells doors stand on, not vents. The vent shafts are the low runs, where the ceiling
+  is 24 to 28 units above the floor against 36 to 48 in a corridor: 288 such cells in 41 pieces. They stay in
   their piece. 77 steam and flame jets (creature records of types 0x10 to 0x13) in 24 pieces; a jet moves with
   its piece.
 - **Lifts.** 135 over the 36 grounds: 94 start at the top and 41 at the bottom, 10 are fast, 5 run by
@@ -143,6 +145,101 @@ enemies vary.
 - **Export and Expanded do not mix.** A level saved for the original game must stay inside what that game
   loads, so the Original format setting turns Expanded off.
 - **Export is a side line, not a requirement** (Edward): easy enough, and done before for WoWEngine.
+
+## The first joined level file (ALTEngine-update-218-347)
+
+The pictures became a real level. `join.py` takes one level, a seed and a size, lets the trial assembler lay
+pieces out, and writes a level file in the original's own format that the game loads and plays.
+
+How it is put together:
+
+- `rawmap.py` reads a level file into its tables and writes it back. All 45 levels on the disc come back byte
+  for byte, so nothing in the format is being guessed at.
+- Each piece brings its cells and the faces those cells own, with its share of the wall trim round it. Vertices
+  are moved to the piece's new place. A piece is raised or lowered so its floor meets its neighbour's.
+- An opening that nothing joins is closed with a wall, borrowed from a wall texture of the same level.
+- Objects, creatures, pickups, doors, lifts and path nodes move with their piece and are renumbered. Triggers
+  and their command chains follow; a command whose target was left behind is dropped. Path nodes are linked
+  across each join. Lights, animations and the door and lift models are copied whole from the source level.
+- The start comes from the piece that held it; the exit is the piece with the end-of-level trigger.
+
+What was checked:
+
+- Level 1.1.1, seed 2, size 8: 12 pieces, 11 joins, 66 by 19 cells, 1,079 faces, 2 doors, 2 creatures. Put in
+  place of 1.1.1 in a test install, it loads and plays: the start door opens, the corridor beyond is whole, a
+  face hugger wakes and attacks, the steps up into the next piece can be climbed, and the room after it is
+  whole with its crate. Four pieces were walked by hand; the walk did not reach the exit.
+- `check.py` flood fills from the start to the exit trigger. Every joined file that has an exit can be walked
+  to it on that test (8 of 8 from 1.1.1, 3 of 3 from 1.3.1). It does not model lifts, so it says nothing for a
+  level that starts on one (2.1.1's joined files stop there).
+
+What it does not do yet, and what it showed:
+
+- **One source level per file.** Pieces from different levels need their texture pages and models merged, and
+  the five-page limit respected. That is the next step.
+- **No turning** in this first file: pieces kept the way they faced, and about half the seeds found no route
+  to an exit. Turning came next; see below.
+- **A level is at most 128 cells each way.** Coordinates are 16-bit, so a layout wider than that cannot be
+  written. `join.py` refuses it. This is a real limit for export to the original, and for the engine's own
+  loader as it stands; "any size" needs either a wider format of our own (`OURS`) or levels in parts.
+- **Lifts across two heights** are carried as records but no joined level with a working lift has been played.
+- **It reads the disc's levels**, not the installed ones, because the installed copies are in the trimmed form.
+  The install's level fixes are therefore not in a joined file yet.
+- My own picture from above of the joined file shows dark gaps at some joins. In the game the same joins are
+  whole. The fault is taken to be in the picture, not the file, but it has not been run to ground.
+
+## Turned pieces (ALTEngine-update-219-347)
+
+Edward: turning, mixing levels, either or both as convenient. Turning is done; mixing is not started.
+
+`join.py` now turns pieces by quarter turns. What a turn changes:
+
+- Vertices and cells move about the piece's own corner.
+- **Stairs** (cell attributes 0x2d to 0x30) and **ramps** (0x31 to 0x38) change to the attribute for their new
+  direction. A ramp's floor byte is its height at the low-numbered edge of the cell, so it is the top for two
+  of the four directions and the bottom for the other two; turning adds or takes off 4.
+- **Diagonal walls** (0x19 to 0x1c) change to the one for their new corner.
+- **Facings**: creatures (eight directions), objects (even values one way, odd the other, as the original's
+  table has them), doors, and the player's start angle. Which way round was settled from the data: a wall
+  switch with facing 0 has its wall to the south in all 14 cases, facing 2 to the west, 4 north, 6 east.
+- **Doors**: the model stands at the middle of its four cells, so that point is moved and the anchor cell found
+  again from it. A door that ran along X runs along Z after one turn.
+- **Path nodes** move as points, with their half-cell bits.
+
+Not turned, ever: a piece with a **lift**, or with an **object more than one cell wide**. Their models are
+drawn from their first cell with no turn of their own, so a turned one would stand in the wrong place. Turning
+them means writing turned models, which is left for later.
+
+Also new:
+
+- A door is only hung where something other than another door fits its far side. Before, a start could lead
+  into a door with nothing behind it.
+- A locked door whose unlocking command was left behind is hung unlocked.
+- The whole level is lifted or lowered so that floors stay within a byte; a layout more than 255 height units
+  tall is refused.
+- A wall across an unused opening is now built in panels a cell high from the level's commonest plain wall.
+
+Checked:
+
+- Without turning, the file for 1.1.1 seed 2 came out byte for byte as before (taken before the door and
+  height changes went in).
+- **Stairs after turning**: every ramp piece of 1.1.1, 2.1.1 and 1.3.1 was built alone in all four turns. The
+  stairs' faces sit where the game's floor-height rule says, in every turn, exactly as in the source. Ramps'
+  ceilings keep the same distance from the rule's floor in every turn, which they would not if the floor byte
+  were wrong. (Ramp floors themselves could not be compared: their faces belong to other cells.)
+- **Doors after turning**: 53 doors over 24 turned files; each stands on four door cells.
+- **Seeds**: 1.1.1, 12 of 12 seeds end at an exit that the flood fill reaches (8 of 17 before). 1.3.1, 11 of
+  12. 1.6.1, 11 of 12.
+- **Played**: 1.1.1 seed 3 (six of ten pieces turned) in a test install: the start door, a turned corridor
+  with its pipes and lights, a face hugger, the steps, and the room above them.
+
+Not checked: a turned door seen opening in the game (the one walked through was not turned); creatures' and
+objects' facings by eye; ramps (as against stairs) walked; the exit reached by hand; anything in the original.
+
+**Mixing levels**, what it needs: one texture set per file means packing the used textures of several levels
+into at most five pages and renumbering every face; the 128 lights and the texture animations merged and
+renumbered; door and lift models gathered into one file; the creature types of both levels in the header. None
+of it is hard, but it writes a graphics file as well as a level file, so it is its own step.
 
 ## Ideas added with the catalogue (Edward, 20 December 2026): noted, not yet evaluated
 

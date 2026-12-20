@@ -15,6 +15,8 @@ class Level:
         s.rects=j['textureRects']
         # open to walk: not solid, not a blocking attribute, tall enough
         s.open=(s.wall==0)&~((s.attr>0x13)&(s.attr<0x2d))&((s.ceil-s.floor)>=24)
+        # a vent shaft: open, not under a door (attribute 6 marks the cells a door stands on), and low. A corridor is 36 to 48 high.
+        s.duct=s.open&(s.attr!=6)&((s.ceil-s.floor)<=28)
     def cell_of(s,x,z):
         return int(np.floor(x/512+s.W/2)), int(np.floor(z/512+s.H/2))
     def floor_image(s,P=12):

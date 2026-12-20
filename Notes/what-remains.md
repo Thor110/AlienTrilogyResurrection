@@ -1544,6 +1544,34 @@ Open from the lists:
   `mapDragging` the hold; events go through SDL_ConvertEventToRenderCoordinates first). Its three strings are after the Testing ones in StringId.h and Strings_English.h.
 - Left open in BUG-REPORTS.md, 12: 1, 4, 16, 22-23 and 24 want detail from the testers; 21 is level data.
 
+## ALTEngine-update-219-347: turned pieces, and the vents corrected (no change to the game)
+
+Takes the place of 218-347, which did not go up; it holds that update too.
+
+- **Scripts**: `join.py` turns pieces (stairs, ramps, diagonals, facings, doors, start angle); a door needs
+  something behind it; a locked door without its switch is unlocked; heights kept in range; walls over unused
+  openings in panels. `cat.py`, `analyse.py`, `figures.py`: vent shafts are the low cells, not attribute 6.
+- **Correction**: update 217 called attribute 6 "vent cells" (724 of them). They are the cells under doors.
+  The page, the pictures and the notes now count the low runs instead: 288 cells in 41 pieces.
+- **`docs/`**: the page has a new section, "Real level files from the pieces", with three plans and two views
+  from the game; all pictures drawn again.
+- **Notes**: `Notes/procedural-levels.md`, "Turned pieces".
+- **Checked**: stairs in all four turns against the floor-height rule; 53 turned doors on their door cells;
+  12 of 12 seeds of 1.1.1 end and can be walked; a turned level played part of the way; the page at desktop
+  and phone width. **Not checked**: a turned door opening, ramps walked, the exit by hand, lifts.
+- **Not started**: pieces from different levels in one file.
+
+## ALTEngine-update-218-347: the first joined level file (no change to the game)
+
+- **Scripts** (`ALTEngine/tools/LevelCatalogue`): `rawmap.py` (reads and writes a level file exactly),
+  `join.py` (writes a new level from pieces of one level), `check.py` (can the exit be walked to); `gen.py`
+  records its plan, heads for the exit from half way and lets a door sit beside its neighbour.
+- **Notes**: `Notes/procedural-levels.md`, "The first joined level file": how it is built, the limits found
+  (128 cells each way, one source level, no turning yet).
+- **Checked**: all 45 disc levels read and written back byte for byte; a joined 1.1.1 loaded and played in a
+  test install through four pieces (door, corridor, steps, room); 11 joined files with exits pass the walk
+  check. **Not checked**: the walk to the exit by hand, a lift in a joined level, anything in the original game.
+
 ## ALTEngine-update-217-346: the catalogue as a website, with vents, lifts, queens, door frames and enemies (no change to the game)
 
 - **`docs/`**: the catalogue page and 60 pictures, for GitHub Pages. Edward turns it on in the repository's

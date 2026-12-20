@@ -10,7 +10,7 @@ for c in codes:
     small=sum(d['cells'] for d in C.sec.values() if d['cells']<=450); allc=sum(d['cells'] for d in C.sec.values())
     types=sorted({o['type'] for o in L.j['creatures'] if o['type'] in analyse.CREATURES})
     per[c]=dict(pieces=len(C.sec),share=round(100*small/allc),biggest=max(d['cells'] for d in C.sec.values()),W=L.W,H=L.H,doors=len(L.j['doors']),lifts=len(L.j['lifts']),
-        creatures=sum(1 for o in L.j['creatures'] if o['type'] in analyse.CREATURES),types=len(types),same=dup.get(c,''),queen=7 in types,vents=int((L.attr==6).sum()))
+        creatures=sum(1 for o in L.j['creatures'] if o['type'] in analyse.CREATURES),types=len(types),same=dup.get(c,''),queen=7 in types,vents=int(L.duct.sum()))
     tg=C.targets(); ncmd=sum(1 for q in L.j['commands'] if q[0]!=255)
     for k,v in dict(cellsX=L.W,cellsZ=L.H,faces=len(L.faces),doors=len(L.j['doors']),lifts=len(L.j['lifts']),creatures=per[c]['creatures'],types=len(types),pickups=len(L.j['pickups']),objects=len(L.j['objects']),
                     pathNodes=len(L.j['pathNodes']),commands=ncmd,triggers=len(tg),pages=L.j['texturePages'],walk=int(L.open.sum()),records=len(L.j['creatures'])).items(): mx[k]=max(mx[k],v)
