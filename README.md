@@ -258,6 +258,8 @@ The tests run with `ctest --test-dir <build folder>`. A mounted disc under `/Vol
 
 The build also makes `ALTLevelScan`, which checks every level for faces whose texture is turned or mirrored against the faces next to it. Run it from the `ALTEngine` folder as `ALTLevelScan <CD folder>` (the folder holding `SECT11`, `SECT12` and so on). It writes `LevelUvScan.json`, which lists the suspect faces, strongest first, with a `faceUvRotations` entry for each in Patches.json's form. Check each one in the viewer before copying it across. `--level 391` scans one level; run with no arguments, it prints its options.
 
+It also makes `ALTLevelCatalogue`, which writes every level out as plain data (cells, objects, scripts, faces and texture pages) for the procedural-levels work: `ALTLevelCatalogue <install>/CD --out <folder>`. The scripts in `ALTEngine/tools/LevelCatalogue` cut the levels into pieces from that and draw them; see `Notes/procedural-levels.md`.
+
 ### Multiplayer: the port to open
 
 > **IMPORTANT: the player hosting a game must allow UDP port 27960 in.**

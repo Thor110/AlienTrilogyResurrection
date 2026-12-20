@@ -1544,6 +1544,17 @@ Open from the lists:
   `mapDragging` the hold; events go through SDL_ConvertEventToRenderCoordinates first). Its three strings are after the Testing ones in StringId.h and Strings_English.h.
 - Left open in BUG-REPORTS.md, 12: 1, 4, 16, 22-23 and 24 want detail from the testers; 21 is level data.
 
+## ALTEngine-update-216-345: the first level catalogue for procedural levels (no change to the game)
+
+- **New tool** `ALTLevelCatalogue` (src/Tools/LevelCatalogueMain.cpp): writes every level out as plain data.
+- **Trial scripts** in `ALTEngine/tools/LevelCatalogue`: the cutting rules, the pictures, a trial assembler.
+- **Findings and the plan**: `Notes/procedural-levels.md`, "The first catalogue". 1,432 pieces from 36 grounds;
+  the 4-cell, 48-unit opening is the common join and the door's size.
+- **Checked**: the tool builds without warnings and reads all 45 levels; the 325 tests still pass; every level
+  was cut and drawn; the assembler made four layouts. **Not checked**: anything in play. No generated level
+  file exists yet, so nothing has been walked through.
+- **Open, for Edward**: go through the cuts; say whether the nine kinds and the proposed settings are right.
+
 ## ALTEngine-update-215-344: gamepads, the ARM64 build, the waiting room, and how a deathmatch ends (1.0.1)
 
 **Gamepads (OURS).** `Bootstrap/Gamepad.h/.cpp`. Every event loop calls `Gamepad::PollEvent` in place of

@@ -115,7 +115,7 @@ endif()
 # ALTLevelScan - a command-line check of every level's texture orientation
 # (src/Tools/LevelScanMain.cpp). SDL-free, like the tests.
 # ---------------------------------------------------------------------------
-option(ALTENGINE_BUILD_TOOLS "Build the ALTLevelScan, ALTLevelCleanupList and ALTTextureBlankList command-line tools" ON)
+option(ALTENGINE_BUILD_TOOLS "Build the ALTLevelScan, ALTLevelCleanupList, ALTTextureBlankList and ALTLevelCatalogue command-line tools" ON)
 if (ALTENGINE_BUILD_TOOLS)
     add_executable(ALTLevelScan src/Tools/LevelScanMain.cpp)
     target_link_libraries(ALTLevelScan PRIVATE ALTFormats alt_warnings nlohmann_json::nlohmann_json)
@@ -129,6 +129,11 @@ if (ALTENGINE_BUILD_TOOLS)
     # blanking's plan (src/Tools/TextureBlankListMain.cpp).
     add_executable(ALTTextureBlankList src/Tools/TextureBlankListMain.cpp)
     target_link_libraries(ALTTextureBlankList PRIVATE ALTGame ALTFormats alt_warnings nlohmann_json::nlohmann_json)
+
+    # ALTLevelCatalogue - writes every level out as plain data, for the
+    # procedural-levels catalogue (src/Tools/LevelCatalogueMain.cpp).
+    add_executable(ALTLevelCatalogue src/Tools/LevelCatalogueMain.cpp)
+    target_link_libraries(ALTLevelCatalogue PRIVATE ALTFormats alt_warnings nlohmann_json::nlohmann_json)
 endif()
 
 # ---------------------------------------------------------------------------

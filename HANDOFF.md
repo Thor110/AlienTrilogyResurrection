@@ -1,7 +1,7 @@
 # Handoff
 
 Where ALTEngine stands, how the work is done, and what is open - for picking the project up in a new session.
-Last updated after ALTEngine-update-215-344 (19 December 2026). Version 1.0.0 is with testers on Discord; the repository is on
+Last updated after ALTEngine-update-216-345 (20 December 2026). Version 1.0.0 is with testers on Discord; the repository is on
 1.0.1.
 
 ## Sieve is optional (Edward, round 324: a standing rule)
@@ -38,7 +38,7 @@ so in a comment marked `OURS`. The Modern options are the deliberate departures,
   decline it in one line. Each zip holds every file changed against `origin/main` (including new files), and the
   message says which files were deleted, if any. Number them on from the last (the last was zip200). **From now on they're named `ALTEngine-update-NNN-RRR.zip`** (RRR the round's number, WoWEngine's update, since
 round 321; SIEVE-UPDATES.md is the shared log)
-  (the last was ALTEngine-update-215-344), as the other two projects' are `WoWEngine-update-NNN.zip` and
+  (the last was ALTEngine-update-216-345), as the other two projects' are `WoWEngine-update-NNN.zip` and
   `Potentia-update-NNN.zip` (Edward, 30 November 2026): the numbers are to go into each project's version manifest,
   tying saves, records and builds to the update they came from.
   The command used: `(git diff --name-only --diff-filter=d origin/main; git ls-files --others --exclude-standard) | sort -u | zip -q ALTEngine-update-NNN-RRR.zip -@`
@@ -55,7 +55,7 @@ round 321; SIEVE-UPDATES.md is the shared log)
 ## Building and testing
 
 - CMake, from `ALTEngine/`: the game `ALTEngine`, the unit tests `ALTEngineTests` (325 tests at last count), and
-  the tools `ALTLevelScan`, `ALTLevelCleanupList`, `ALTTextureBlankList`. GitHub Actions builds Windows, Linux (x86-64 and ARM64)
+  the tools `ALTLevelScan`, `ALTLevelCleanupList`, `ALTTextureBlankList`, `ALTLevelCatalogue` (writes the levels out as plain data for the procedural-levels catalogue; the trial slicing scripts are in `ALTEngine/tools/LevelCatalogue`, and `Notes/procedural-levels.md` has the findings). GitHub Actions builds Windows, Linux (x86-64 and ARM64)
   and macOS (`.github/workflows/build.yml`).
 - Before sending a zip: build (GCC and Clang if you can), run `ALTEngineTests`, and for Windows-only code a MinGW
   `-fsyntax-only` pass. ALTViewer is .NET; old Mono cannot build it whole (it uses newer C#), but a new function
