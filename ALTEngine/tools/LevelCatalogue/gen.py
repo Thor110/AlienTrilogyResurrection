@@ -28,7 +28,7 @@ def piece(code,k):
     show=dil8(m)&~other
     img=c.base[z0*P:(z1+1)*P,x0*P:(x1+1)*P].astype(np.uint8)
     alpha=np.kron(show,np.ones((P,P),bool))
-    return dict(code=code,k=k,d=d,m=m,out=out,img=img,alpha=alpha,ops=[(p['width'],p['clear']) for p in d['openings']])
+    return dict(code=code,k=k,d=d,set=analyse.texture_set(code),m=m,out=out,img=img,alpha=alpha,ops=[(p['width'],p['clear']) for p in d['openings']])
 def rot(pc,r):
     q=dict(pc); 
     for key in ('m','out','img','alpha'): q[key]=np.rot90(pc[key],r)
@@ -37,7 +37,7 @@ def crop(pc,scale=1.0):
     a=np.dstack([pc['img'],pc['alpha'].astype(np.uint8)*255])
     im=Image.fromarray(a[:,::-1],'RGBA')
     return im
-def generate(seed,pool,n=14,G=150,want_exit=True):
+def generate(seed,pool,n=14,G=150,want_exit=True,finale=None):
     rnd=random.Random(seed)
     occ=np.zeros((G,G),int); canvas=np.zeros((G*P,G*P,3),np.uint8); canvas[:]=(8,10,12)
     placed=[]; frontier=[]   # (inner cells set, outer cells set, (w,clear))
@@ -55,7 +55,7 @@ def generate(seed,pool,n=14,G=150,want_exit=True):
             for (z,x) in outer:
                 for dz,dx in ((1,0),(-1,0),(0,1),(0,-1)):
                     if 0<=z+dz-oz<h and 0<=x+dx-ox<w and m[z+dz-oz,x+dx-ox]: inner.add((z+dz,x+dx))
-            frontier.append((inner,outer,(wd,cl),idx,pc['d']['kind']=='door'))
+            frontier.append((inner,outer,(wd,cl),idx,pc['d']['kind']=='door',pc['set']))
         placed.append((pc,oz,ox))
     def fits(pc,oz,ox,fr):
         m=pc['m']; h,w=m.shape
@@ -74,6 +74,8 @@ def generate(seed,pool,n=14,G=150,want_exit=True):
         for pc0 in cands:
             for i,op in enumerate(pc0['ops']):
                 if op!=fr[2]: continue
+                # a door keeps to its own surroundings: it joins only a piece from its own texture set on the side it is hung from
+                if pc0['d']['kind']=='door' and pc0['set']!=fr[5]: continue
                 for r in rnd.sample(range(4),4):
                     pc=rot(pc0,r)
                     zz,xx=np.nonzero(pc['out']==i+1)
@@ -91,6 +93,7 @@ def generate(seed,pool,n=14,G=150,want_exit=True):
     body=[p for p in pool if not p['d']['start'] and not p['d']['exit']]
     ends=[p for p in pool if len(p['ops'])==1 and not p['d']['start'] and not p['d']['exit'] and p['d']['kind']!='door']
     exits=[p for p in pool if p['d']['exit']]
+    if finale: exits=list(finale)
     sealed=[]; guard=0
     while frontier and guard<400:
         guard+=1
@@ -99,20 +102,20 @@ def generate(seed,pool,n=14,G=150,want_exit=True):
             many=[p for p in body if len(p['ops'])>=2 and not (p['d']['kind']=='door' and fr[4])]
             ok=try_attach(fr,many) or try_attach(fr,ends)
         else:
-            ok=(want_exit and exits and not any(pl[0]['d']['exit'] for pl in placed) and try_attach(fr,list(exits))) or try_attach(fr,list(ends))
+            ok=(want_exit and exits and not any(pl[0]['d']['exit'] or pl[0]['d'].get('queen') for pl in placed) and try_attach(fr,list(exits))) or try_attach(fr,list(ends))
         if not ok: sealed.append(fr)
     zz,xx=np.nonzero(occ); z0,z1,x0,x1=zz.min()-2,zz.max()+3,xx.min()-2,xx.max()+3
     img=Image.fromarray(canvas[z0*P:z1*P,x0*P:x1*P][:,::-1]); d=ImageDraw.Draw(img); Wp=(x1-x0)*P
-    for inner,outer,_,_,_ in sealed:
+    for inner,outer,*_ in sealed:
         for (z,x) in outer:
             xx0=Wp-(x-x0+1)*P; zz0=(z-z0)*P; d.rectangle((xx0+2,zz0+2,xx0+P-3,zz0+P-3),fill=(200,40,40))
     for pc,oz,ox in placed:
-        if pc['d']['start'] or pc['d']['exit']:
+        if pc['d']['start'] or pc['d']['exit'] or pc['d'].get('queen'):
             zc,xc=np.nonzero(pc['m']); cx=Wp-(ox+xc.mean()-x0+0.5)*P; cz=(oz+zc.mean()-z0+0.5)*P
-            t='START' if pc['d']['start'] else 'EXIT'; d.rectangle((cx-20,cz-8,cx+20,cz+8),fill=(0,0,0),outline=(120,255,120) if pc['d']['start'] else (255,120,120)); d.text((cx-16,cz-6),t,fill=(255,255,255))
+            t='START' if pc['d']['start'] else ('QUEEN' if pc['d'].get('queen') else 'EXIT'); d.rectangle((cx-20,cz-8,cx+20,cz+8),fill=(0,0,0),outline=(120,255,120) if pc['d']['start'] else (255,120,120)); d.text((cx-16,cz-6),t,fill=(255,255,255))
     src={}
     for pc,_,_ in placed: src[pc['code']]=src.get(pc['code'],0)+1
-    return img,dict(pieces=len(placed),sealed=len(sealed),sources=src,hasExit=any(pl[0]['d']['exit'] for pl in placed),cells=int((occ>0).sum()))
+    return img,dict(pieces=len(placed),sealed=len(sealed),sources=src,hasExit=any(pl[0]['d']['exit'] or pl[0]['d'].get('queen') for pl in placed),cells=int((occ>0).sum()))
 def pool_of(codes,maxcells=450):
     out=[]
     for code in codes:

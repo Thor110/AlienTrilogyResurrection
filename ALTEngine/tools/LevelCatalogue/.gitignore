@@ -1,4 +1,4 @@
-data/
-out/
-web/
-__pycache__/
+data
+out
+web
+__pycache__

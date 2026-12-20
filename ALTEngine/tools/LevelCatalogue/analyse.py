@@ -1,6 +1,11 @@
 import cat,slice,numpy as np,collections,colorsys,json
 from PIL import Image,ImageDraw,ImageFont
 P=12
+CREATURES={1:'egg',2:'face hugger',3:'chest burster',4:'bambi burster',5:'dog alien',6:'warrior',7:'queen',8:'ceiling warrior',9:'ceiling dog alien',10:'colonist',11:'guard',12:'soldier',13:'synthetic',14:'handler'}
+JETS={16:'steam jet',17:'flame jet',18:'steam jet, upright',19:'flame jet, upright'}
+# levels that draw from the same texture file share a set
+SETS={'243':'242','901':'122','908':'311','322':'321','323':'321','324':'321','325':'321','353':'352'}
+def texture_set(code): return SETS.get(code,code)
 def chain(L,t):
     tr=L.j['triggers']; cm=L.j['commands']; out=[]
     if t>=len(tr) or tr[t][1]==255: return out
@@ -42,10 +47,12 @@ class Cat:
             m=lab==k; zz,xx=np.nonzero(m)
             d=dict(id=k,kind=kind,cells=int(m.sum()),x0=int(xx.min()),x1=int(xx.max()),z0=int(zz.min()),z1=int(zz.max()))
             d['floors']=sorted(set(L.floor[m].tolist())); d['clear']=int(np.median((L.ceil-L.floor)[m]))
-            d['ramp']=int(((L.attr[m]>=45)&(L.attr[m]<=56)).sum()); d['vent']=int((L.attr[m]==6).sum())
+            d['ramp']=int(((L.attr[m]>=45)&(L.attr[m]<=56)).sum()); d['vent']=int((L.attr[m]==6).sum()); d['liquid']=int(((L.attr[m]==8)|(L.attr[m]==9)).sum())
             d['lifts']=sorted(set(s.lc[m][s.lc[m]>=0].tolist()))
             inside=lambda o:0<=o['z']<H and 0<=o['x']<W and lab[o['z'],o['x']]==k
-            d['creatures']=[o['type'] for o in L.j['creatures'] if inside(o)]
+            d['creatures']=[o['type'] for o in L.j['creatures'] if inside(o) and o['type'] in CREATURES]
+            d['jets']=[o['type'] for o in L.j['creatures'] if inside(o) and o['type'] in JETS]
+            d['queen']=7 in d['creatures']; d['set']=texture_set(code)
             d['pickups']=sum(1 for o in L.j['pickups'] if inside(o)); d['objects']=sum(1 for o in L.j['objects'] if inside(o))
             trs=sorted(set(L.trig[m].tolist())-{0}); d['triggers']=trs
             d['exit']=any(t in endTr for t in trs)
@@ -53,10 +60,11 @@ class Cat:
             d['openings']=[p for p in s.portals if p['a']==k or p['b']==k]
             n=len(d['openings'])
             if kind=='door':
-                dr=L.j['doors'][int(s.dc[m][0])]; d['lock']=dr['lock']; d['name']='door' if dr['lock']==1 else ('locked door' if dr['lock']==2 else 'shoot-open door')
+                dr=L.j['doors'][int(s.dc[m][0])]; d['lock']=dr['lock']; d['model']=dr['model']; d['name']='door' if dr['lock']==1 else ('locked door' if dr['lock']==2 else 'shoot-open door')
             elif kind=='corridor': d['name']='straight'
             else:
-                if d['lifts']: nm='lift'
+                if d['queen']: nm='queen chamber'
+                elif d['lifts']: nm='lift'
                 elif d['ramp']>=0.3*d['cells']: nm='ramp'
                 elif d['cells']>500: nm='set piece'
                 elif d['cells']>=150: nm='hall'
@@ -102,9 +110,14 @@ class Cat:
         img=Image.fromarray(im.astype(np.uint8)[:,::-1]); d=ImageDraw.Draw(img)
         fx=lambda x:(W*P-x)   # the picture is mirrored so that signs read the right way
         if marks:
+            vz,vx=np.nonzero((L.attr==6)&(lab>0))
+            for z,x in zip(vz,vx): d.rectangle((fx((x+1)*P)+1,z*P+1,fx(x*P)-2,(z+1)*P-2),outline=(190,120,60))
             for o in L.j['creatures']:
                 if 0<=o['z']<H and 0<=o['x']<W and lab[o['z'],o['x']]:
-                    cx,cz=fx(o['x']*P+P/2),o['z']*P+P/2; d.ellipse((cx-3,cz-3,cx+3,cz+3),fill=(255,60,60),outline=(0,0,0))
+                    cx,cz=fx(o['x']*P+P/2),o['z']*P+P/2
+                    if o['type'] in JETS: d.polygon((cx,cz-4,cx+4,cz+3,cx-4,cz+3),fill=(255,150,220),outline=(0,0,0))
+                    elif o['type']==7: d.ellipse((cx-7,cz-7,cx+7,cz+7),fill=(255,60,60),outline=(255,255,255),width=2)
+                    else: d.ellipse((cx-3,cz-3,cx+3,cz+3),fill=(255,60,60),outline=(0,0,0))
             for o in L.j['pickups']:
                 if 0<=o['z']<H and 0<=o['x']<W and lab[o['z'],o['x']]:
                     cx,cz=fx(o['x']*P+P/2),o['z']*P+P/2; d.rectangle((cx-2,cz-2,cx+2,cz+2),fill=(80,220,255),outline=(0,0,0))

@@ -80,7 +80,7 @@ corners and texture, and the texture pages. It only reads. The cutting itself is
 **What it found.** 45 levels, 36 different grounds (the three bonus stages of 1.1.3 share one, as do 2.4.2/2.4.3
 and 3.5.2/3.5.3, and five multiplayer maps reuse story levels; judged by size and piece count, not yet compared
 cell by cell). 37 different texture sets. Over the 36 grounds: 1,432 pieces - 616 straights, 170 bends, 68
-junctions, 254 rooms, 57 halls, 42 ramps, 39 lift pieces, 169 doors, 17 set pieces.
+junctions, 254 rooms, 57 halls, 42 ramps, 39 lift pieces, 169 doors, 14 set pieces and 3 queen chambers (ten kinds).
 
 - **Openings.** Each cut records its width and its clearance. The commonest by far is 4 cells wide and 48 units
   high: 232 corridor mouths, and 136 of the door-side openings. So the doors are indeed all one size, and a door
@@ -104,6 +104,45 @@ level file, no heights, no scripts, and a few openings stay uncapped.
 **Weak spots.** Some pieces are too big (the loop corridor of 1.1.1 is one 427-cell hall; cave levels such as
 3.1.1 cut unevenly). "Room" runs from a two-cell alcove to a store and wants splitting. Openings on a step or a
 slope are recorded but not used. Faces are not yet split per piece.
+
+## The catalogue, second pass (ALTEngine-update-217-346)
+
+Edward (20 December 2026): the cuts look good; keep the catalogue as a website for the repository; include
+vents, the odd lifts of the later levels and the queen chambers; make doors match their surroundings; let
+enemies vary.
+
+- **The website.** `docs/` is the catalogue as a page with its pictures, for GitHub Pages (Settings > Pages >
+  Deploy from a branch > `main`, folder `/docs`). `python3 page.py ../../../docs` in
+  `ALTEngine/tools/LevelCatalogue` writes it again from the figures. The pictures are top-down drawings of the
+  levels, made from the game's data.
+- **Vents.** 724 vent cells (cell attribute 6, the brown squares on the game's map) in 172 pieces; they stay in
+  their piece. 77 steam and flame jets (creature records of types 0x10 to 0x13) in 24 pieces; a jet moves with
+  its piece.
+- **Lifts.** 135 over the 36 grounds: 94 start at the top and 41 at the bottom, 10 are fast, 5 run by
+  themselves; platforms from 1 cell to over 16; travel from under 32 units to over 64. 3.7.1 has 27, 3.5.1 has
+  17, 1.4.1 and 3.8.1 16 each. Every lift has a trigger count to meet before it moves, so a lift, its switch and
+  its trigger are one group. A piece holding a lift is not cut through the platform. Joining at a lift's upper
+  floor is not tried yet.
+- **Queen chambers.** Three (1.6.2, 2.6.3, 3.9.1), a kind of their own, used whole. The queen's death runs the
+  commands that end the level, so a chamber is the finale of a run. The assembler made one: colony pieces
+  leading to the chamber of 1.6.2.
+- **Doors match their surroundings.** Each door's frame (model 0 to 3) and texture set are recorded; 7 of the
+  texture sets use more than one frame. The assembler hangs a door only on a piece from the door's own set;
+  where the biome changes, the door belongs to the side being left.
+- **How many ways.** Every pair of level openings of the same width and clearance is a possible join: 290,393
+  pairs over 157 sizes, before quarter turns, stretched straights or raised floors.
+
+### Enemies (Edward): noted, not yet evaluated
+
+- Enemy types, numbers and layouts can vary. The default keeps each piece's creatures as placed.
+- **An "Expanded" toggle**: more enemies in a level than the original game supports, and more enemy types in
+  one level.
+- On the disc: 1,457 creatures of 14 types over the 36 grounds; no level has more than 88 creatures (92 records
+  with its jets) or 6 types; each level's header carries a mask of the types whose pictures are loaded. What the
+  original game itself can hold beyond that has not been measured.
+- **Export and Expanded do not mix.** A level saved for the original game must stay inside what that game
+  loads, so the Original format setting turns Expanded off.
+- **Export is a side line, not a requirement** (Edward): easy enough, and done before for WoWEngine.
 
 ## Ideas added with the catalogue (Edward, 20 December 2026): noted, not yet evaluated
 

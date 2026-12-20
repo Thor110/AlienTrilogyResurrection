@@ -1544,6 +1544,18 @@ Open from the lists:
   `mapDragging` the hold; events go through SDL_ConvertEventToRenderCoordinates first). Its three strings are after the Testing ones in StringId.h and Strings_English.h.
 - Left open in BUG-REPORTS.md, 12: 1, 4, 16, 22-23 and 24 want detail from the testers; 21 is level data.
 
+## ALTEngine-update-217-346: the catalogue as a website, with vents, lifts, queens, door frames and enemies (no change to the game)
+
+- **`docs/`**: the catalogue page and 60 pictures, for GitHub Pages. Edward turns it on in the repository's
+  settings (Pages, deploy from `main`, folder `/docs`).
+- **Scripts** (`ALTEngine/tools/LevelCatalogue`): vent cells, jets, queen chambers, door frames and texture
+  sets recorded per piece; `figures.py` for the totals; `page.py` writes the page; the assembler keeps doors to
+  their own texture set and can end a route in a queen chamber.
+- **Notes**: `Notes/procedural-levels.md`, "second pass" and "Enemies" (the Expanded toggle, and that it cannot
+  go with export).
+- **Checked**: all 45 levels cut again; the page drawn at desktop and phone width. The game's code is
+  untouched. **Not checked**: the page as served by GitHub Pages.
+
 ## ALTEngine-update-216-345: the first level catalogue for procedural levels (no change to the game)
 
 - **New tool** `ALTLevelCatalogue` (src/Tools/LevelCatalogueMain.cpp): writes every level out as plain data.
