@@ -185,6 +185,8 @@ namespace ALTEngine::Bootstrap
             "Press a pad button to bind",
             "Turn Speed",
             "A gamepad: the left stick moves, the right stick turns, and the buttons are set here",
+            "Explorer Mode",
+            "Adds Explorer Mode to the main menu: new levels built from pieces of the game's own, by a seed",
         };
         return table;
     }

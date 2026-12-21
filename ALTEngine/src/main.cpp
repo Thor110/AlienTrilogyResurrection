@@ -50,6 +50,13 @@
 #include "Formats/LevelList.h"
 #include "Game/Progression.h"
 #include "Game/SaveGame.h"
+#include "Game/GeneratedLevel.h"
+#include "Game/LevelGen.h"
+#include "Menu/MenuTree.h"
+#include "Screens/ExplorerScreen.h"
+#include <fstream>
+#include <iterator>
+#include <vector>
 #include "Video/OverrideVideo.h"
 #include "Video/VideoPlayer.h"
 #include "Bootstrap/Gamepad.h"
@@ -99,6 +106,30 @@ namespace
     }
 
     enum class CampaignEnd { BackToMenu, WindowClosed };
+
+    // OURS: how an Explorer Mode run ended.
+    enum class ExplorerEnd { BackToSetup, LeftForCampaign, WindowClosed };
+
+    // An installed level file, "L111LEV.MAP", in whichever SECT folder holds it.
+    std::optional<std::filesystem::path> FindLevelFile(const std::filesystem::path& cdDirectory, const std::string& digits)
+    {
+        std::error_code ec;
+        for (const auto& entry : std::filesystem::directory_iterator(cdDirectory, ec))
+        {
+            if (!entry.is_directory()) { continue; }
+            if (ALTEngine::Bootstrap::PathText(entry.path().filename()).rfind("SECT", 0) != 0) { continue; }
+            const std::filesystem::path candidate = entry.path() / ("L" + digits + "LEV.MAP");
+            std::error_code existsEc;
+            if (std::filesystem::exists(candidate, existsEc)) { return candidate; }
+        }
+        return std::nullopt;
+    }
+
+    std::vector<uint8_t> ReadWholeFile(const std::filesystem::path& path)
+    {
+        std::ifstream in(path, std::ios::binary);
+        return std::vector<uint8_t>((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    }
 
     // "1.1.1" -> "111".
     std::string DigitsOf(const std::string& code)
@@ -544,6 +575,174 @@ int main(int, char**)
                 }
             }
             digits = next->digits;
+        }
+    };
+
+    // OURS: Explorer Mode. One level after another, each built from the seed
+    // (Game::LevelGen) out of an installed level and written to the Explorer
+    // folder beside the saves; the installed levels are not touched. The
+    // level plays as its source level does, with that level's graphics,
+    // sounds and music. There is no briefing and no assessment: the source
+    // level's would describe a level that is not this one. On the exit an
+    // endless run goes on to the next seed, with the weapons kept.
+    auto playExplorer = [&](const ALTEngine::Screens::ExplorerSettings& explorer, std::string& message) -> ExplorerEnd {
+        namespace LG = ALTEngine::Game::LevelGen;
+        namespace GL = ALTEngine::Game::GeneratedLevel;
+        // Cleared however the run ends, so that no other level is replaced.
+        struct ClearOnExit { ~ClearOnExit() { ALTEngine::Game::GeneratedLevel::Clear(); } } clearOnExit;
+
+        const std::filesystem::path folder = ExecutableDirectory() / "Explorer";
+        prepareInventory(playerInventory);
+        uint32_t seed = explorer.seed;
+        int levelsDone = 0;
+        while (true)
+        {
+            // The level for this seed. With "any" as the source, a level that
+            // gives nothing for this seed passes the turn to the next in the
+            // list; a chosen level is the player's choice and is reported.
+            // With Mix Levels on, the levels after the first are picked by
+            // the seed from the first's episode.
+            const auto& sources = ALTEngine::Screens::ExplorerSources();
+            const std::vector<std::string> wanted = explorer.SourcesFor(seed);
+            std::string digits = wanted[0];
+            const size_t tries = explorer.source < 0 ? sources.size() : 1;
+            const size_t at = static_cast<size_t>(std::find(sources.begin(), sources.end(), digits) - sources.begin());
+            std::vector<uint8_t> generated, generatedGraphics;
+            std::vector<std::string> used;
+            LG::Report report;
+            std::string error = "no level file";
+            bool built = false;
+            // The size asked for first; should it give nothing, the sizes
+            // nearest to it, so that a run is not ended by one awkward seed.
+            // The order is fixed, so a seed still always gives the same level.
+            int usedPieces = explorer.pieces;
+            static constexpr int SIZE_STEPS[] = { 0, 2, -2, 4, -4, 6, -6, 8, -8 };
+            for (int sizeStep : SIZE_STEPS)
+            {
+                const int pieces = explorer.pieces + sizeStep;
+                if (pieces < ALTEngine::Screens::ExplorerSettings::MIN_PIECES
+                    || pieces > ALTEngine::Screens::ExplorerSettings::MAX_PIECES) { continue; }
+                for (size_t n = 0; n < tries && !built; ++n)
+                {
+                    digits = sources[(at + n) % sources.size()];
+                    // The first source, then the others the seed picked (less
+                    // any that is now the first, or of another episode).
+                    used = { digits };
+                    for (size_t w = 1; w < wanted.size(); ++w)
+                    {
+                        if (wanted[w] != digits && wanted[w][0] == digits[0]) { used.push_back(wanted[w]); }
+                    }
+                    std::vector<LG::SourceFiles> files;
+                    bool allThere = true;
+                    for (const std::string& each : used)
+                    {
+                        const auto installed = FindLevelFile(cdDirectory, each);
+                        if (!installed) { allThere = false; break; }
+                        LG::SourceFiles f;
+                        f.level = ReadWholeFile(*installed);
+                        if (used.size() > 1) { f.graphics = ReadWholeFile(installed->parent_path() / (each + "GFX.B16")); }
+                        files.push_back(std::move(f));
+                    }
+                    if (!allThere) { error = "the level file is not installed"; continue; }
+                    LG::Options options;
+                    options.seed = seed;
+                    options.pieces = pieces;
+                    options.turnPieces = explorer.turnPieces;
+                    options.creatures = explorer.creatures;
+                    options.pickups = explorer.pickups;
+                    built = LG::Generate(files, options, generated, generatedGraphics, report, error);
+                    usedPieces = pieces;
+                }
+                if (built) { break; }
+            }
+            if (built && usedPieces != explorer.pieces)
+            {
+                std::cout << "Explorer Mode: size " << explorer.pieces << " gave no level for seed " << seed
+                          << "; size " << usedPieces << " used\n";
+            }
+            const std::string dotted = DottedOf(digits);
+            if (!built)
+            {
+                std::cout << "Explorer Mode: seed " << seed << " from " << dotted << ": " << error << "\n";
+                message = "NO LEVEL FOR SEED " + std::to_string(seed) + " FROM " + dotted + ". TRY ANOTHER SEED, SIZE OR LEVEL";
+                return ExplorerEnd::BackToSetup;
+            }
+
+            // The files are named by their sources, not as a level of the
+            // game is: fixes that go by a level's file name are not for these,
+            // and what is read once and kept by path (the door and lift
+            // models, the texture pages) depends on the sources alone.
+            std::string stem = "EXP";
+            std::string fromText;
+            for (const std::string& each : used) { stem += "_" + each; fromText += (fromText.empty() ? "" : " + ") + DottedOf(each); }
+            std::error_code ec;
+            std::filesystem::create_directories(folder, ec);
+            const std::filesystem::path file = folder / (stem + ".MAP");
+            const std::filesystem::path graphicsFile = generatedGraphics.empty() ? std::filesystem::path() : folder / (stem + ".B16");
+            {
+                std::ofstream out(file, std::ios::binary | std::ios::trunc);
+                out.write(reinterpret_cast<const char*>(generated.data()), static_cast<std::streamsize>(generated.size()));
+                bool ok = static_cast<bool>(out);
+                if (ok && !graphicsFile.empty())
+                {
+                    // The same sources always give the same graphics file, so
+                    // one that is there already is left alone.
+                    std::error_code sizeEc;
+                    if (!std::filesystem::exists(graphicsFile, sizeEc)
+                        || std::filesystem::file_size(graphicsFile, sizeEc) != generatedGraphics.size())
+                    {
+                        std::ofstream g(graphicsFile, std::ios::binary | std::ios::trunc);
+                        g.write(reinterpret_cast<const char*>(generatedGraphics.data()), static_cast<std::streamsize>(generatedGraphics.size()));
+                        ok = static_cast<bool>(g);
+                    }
+                }
+                if (!ok)
+                {
+                    message = "THE LEVEL COULD NOT BE WRITTEN TO THE EXPLORER FOLDER";
+                    return ExplorerEnd::BackToSetup;
+                }
+            }
+            std::cout << "Explorer Mode: seed " << seed << " from " << fromText << ": " << report.pieces << " pieces ("
+                      << report.turned << " turned, " << report.piecesFromOthers << " from the levels after the first), "
+                      << report.cellsX << " x " << report.cellsZ << " cells, "
+                      << report.creatures << " creatures, " << report.pickups << " pickups, " << report.doors
+                      << " doors, exit " << (report.exitWalkable ? "walkable" : "not shown walkable") << std::endl;
+            message = "LAST LEVEL: SEED " + std::to_string(seed) + " FROM " + fromText;
+
+            GL::Set(digits, file, graphicsFile);
+            MissionBriefingScreen::PreloadObjectModels(cdDirectory, language);
+            GameplayResult played = GameplayScreen::Run(cdDirectory, language, dotted, keyBindings, audioSettings,
+                                                        renderSettings, resolutionSettings, difficultySettings,
+                                                        cameraSwaySettings, languageSettings, &playerInventory);
+            GL::Clear();
+            switch (played.outcome)
+            {
+            case GameplayOutcome::WindowClosed:
+                return ExplorerEnd::WindowClosed;
+            case GameplayOutcome::ExitGame:
+                return ExplorerEnd::BackToSetup;
+            case GameplayOutcome::PlayerDied:
+                message += levelsDone > 0 ? ". DIED AFTER " + std::to_string(levelsDone) + " LEVELS" : ". DIED";
+                return ExplorerEnd::BackToSetup;
+            case GameplayOutcome::LoadGame:
+            {
+                // A save is of the campaign: the run ends and the campaign
+                // takes over at the saved level.
+                auto save = ALTEngine::Game::SaveGame::Read(SaveDirectory(), played.loadSlot);
+                if (!save) { return ExplorerEnd::BackToSetup; }
+                difficultySettings.Set(static_cast<Difficulty>(save->difficulty));
+                playerInventory = save->inventory;
+                SetPendingRestore(save->levelDigits, save->snapshot);
+                return playCampaign(save->levelDigits) == CampaignEnd::WindowClosed ? ExplorerEnd::WindowClosed
+                                                                                    : ExplorerEnd::LeftForCampaign;
+            }
+            case GameplayOutcome::LevelComplete:
+                break;
+            }
+            ++levelsDone;
+            message += ". EXIT REACHED";
+            if (!explorer.endless) { return ExplorerEnd::BackToSetup; }
+            ++seed;   // wraps to 0 after the last seed
         }
     };
 
@@ -994,6 +1193,30 @@ int main(int, char**)
                                                         cameraSwaySettings, languageSettings, &demoInventory);
             difficultySettings.Set(heldDifficulty);
             if (played.outcome == GameplayOutcome::WindowClosed) { return closeAndExit(); }
+            continue;
+        }
+
+        // OURS: Explorer Mode (Modern). The setup screen, then levels built by
+        // Game::LevelGen from the seed, until the player leaves.
+        if (menuResult.action == ALTEngine::Menu::EXPLORER_ACTION_LABEL)
+        {
+            ALTEngine::Screens::ExplorerSettings explorer;
+            explorer.Load(config);
+            std::string explorerMessage;
+            bool windowClosed = false;
+            while (!windowClosed)
+            {
+                const ALTEngine::Screens::ExplorerResult chosen =
+                    ALTEngine::Screens::ExplorerScreen::Run(cdDirectory, explorer, explorerMessage);
+                explorer.Save(config);
+                if (chosen.windowClosed) { windowClosed = true; break; }
+                if (!chosen.start) { break; }
+                const ExplorerEnd end = playExplorer(explorer, explorerMessage);
+                if (end == ExplorerEnd::WindowClosed) { windowClosed = true; }
+                else if (end == ExplorerEnd::LeftForCampaign) { break; }
+            }
+            if (windowClosed) { return closeAndExit(); }
+            MenuController::SkipNextFadeIn();
             continue;
         }
 

@@ -16,6 +16,13 @@
 
 namespace ALTEngine::Formats
 {
+    // How many texture pages a level's faces are sorted into. The original's
+    // levels have five. OURS: a level generated from several source levels
+    // (Game/LevelGen.h) carries each source's five, one set after another,
+    // so there is room for four sets. A level of the original fills the
+    // first five and leaves the rest empty.
+    inline constexpr size_t LEVEL_PAGE_SLOTS = 20;
+
     // r/g/b are the quad's LIGHT COLOUR, 0-1, resolved from the level's
     // light table (see LightTable.h). Per-vertex rather than per-quad
     // because light mode 4 is gouraud: it gives each of the four corners
@@ -217,7 +224,7 @@ namespace ALTEngine::Formats
     // is drawn from both sides. The original never reads that byte from the
     // file, so only ALTEngine's stage-5 edits set it; OBJ3D models and the
     // rest pass false and are drawn as before.
-    std::array<RenderMesh, 5> BuildRenderMeshPerGroup(const ModelMesh& mesh, const std::vector<BxRectangle>& uvRects,
+    std::array<RenderMesh, LEVEL_PAGE_SLOTS> BuildRenderMeshPerGroup(const ModelMesh& mesh, const std::vector<BxRectangle>& uvRects,
                                                      bool honourEngineMarker = false);
 
     // ---- THE DRAW ROUTINES ----------------------------------------------
@@ -279,7 +286,7 @@ namespace ALTEngine::Formats
     // `fill` selects which faces go in: each fill is drawn its own way
     // (ModelRenderer), so the level is built once per fill. Hidden faces
     // are never emitted.
-    std::array<RenderMesh, 5> BuildLevelRenderMeshPerGroup(const LevelGeometry& level,
+    std::array<RenderMesh, LEVEL_PAGE_SLOTS> BuildLevelRenderMeshPerGroup(const LevelGeometry& level,
                                                             const std::vector<BxRectangle>& uvDescriptors,
                                                             const std::vector<FaceUvRotation>& uvRotations = {},
                                                             const LightTable* lights = nullptr,
@@ -290,7 +297,7 @@ namespace ALTEngine::Formats
     // cutout, [2] translucent, each per page as above. A rebuild (a light or
     // an animated texture moving) needs all three, and one walk classifies
     // and resolves each face once instead of three times.
-    std::array<std::array<RenderMesh, 5>, 3> BuildLevelRenderMeshAllFills(const LevelGeometry& level,
+    std::array<std::array<RenderMesh, LEVEL_PAGE_SLOTS>, 3> BuildLevelRenderMeshAllFills(const LevelGeometry& level,
                                                                          const std::vector<BxRectangle>& uvDescriptors,
                                                                          const std::vector<FaceUvRotation>& uvRotations = {},
                                                                          const LightTable* lights = nullptr,

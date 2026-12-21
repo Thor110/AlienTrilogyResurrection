@@ -1544,6 +1544,43 @@ Open from the lists:
   `mapDragging` the hold; events go through SDL_ConvertEventToRenderCoordinates first). Its three strings are after the Testing ones in StringId.h and Strings_English.h.
 - Left open in BUG-REPORTS.md, 12: 1, 4, 16, 22-23 and 24 want detail from the testers; 21 is level data.
 
+## ALTEngine-update-221-348: Explorer Mode mixes levels (replaces zip 220, which it holds)
+
+A new row on the Explorer Mode screen, Mix Levels (Off, 2 or 3): one generated level made of pieces from up
+to three levels of the same episode. The mixed level has a graphics file of its own with every level's
+texture pages, so the renderer now reads up to twenty pages for a level (five for every level of the game,
+as before). With Modern off nothing changes. The account is in `Notes/procedural-levels.md` ("Mixing
+levels").
+
+Also corrected: the generator took command 9 for a path-node command; it is "change texture".
+
+To check in play (Edward):
+
+- Mix Levels at 2 and at 3: play a level through to the exit.
+- Doors and lifts in the pieces from the second and third levels: that they show and open.
+- Animated textures and switched lights in those pieces.
+- Creatures in those pieces.
+
+Not done: mixing across episodes; anything to dress the seam where two levels' walls meet.
+
+## ALTEngine-update-220-348: Explorer Mode (a new Modern option, off until turned on)
+
+The level generator is in the game. Options > Modern > Explorer Mode adds Explorer Mode to the main menu; its
+screen sets the seed, the level the pieces come from, the size, turning, creatures, pickups and whether the
+exit leads to the next seed. With Modern off nothing changes. The account, with what was checked and what was
+not, is in `Notes/procedural-levels.md` ("Explorer Mode: the generator in the game").
+
+To check in play (Edward):
+
+- Turn it on, start a run with "Any" and the default size, and play a few levels through.
+- Doors: each should open with the use key from either side.
+- A source with lifts (3.2.1 to 3.2.4, 3.8.1): whether the lifts work where they land.
+- A death, and Load Game from the pause menu, during a run.
+- A gamepad on the Explorer Mode screen.
+
+Still to do: locked doors with their
+switches; the seed shown in play; the two new strings and the screen's rows in the other languages.
+
 ## ALTEngine-update-219-347: turned pieces, and the vents corrected (no change to the game)
 
 Takes the place of 218-347, which did not go up; it holds that update too.

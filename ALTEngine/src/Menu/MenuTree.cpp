@@ -409,6 +409,9 @@ namespace ALTEngine::Menu
                 featureNode(ALTEngine::Bootstrap::ModernSettings::MenuLabel(ALTEngine::Bootstrap::ModernFeature::LevelSelect),
                             StringId::LevelSelect, StringId::DescLevelSelect,
                             ALTEngine::Bootstrap::ModernFeature::LevelSelect),
+                featureNode(ALTEngine::Bootstrap::ModernSettings::MenuLabel(ALTEngine::Bootstrap::ModernFeature::ExplorerMode),
+                            StringId::ExplorerMode, StringId::DescExplorerMode,
+                            ALTEngine::Bootstrap::ModernFeature::ExplorerMode),
                 featureNode(ALTEngine::Bootstrap::ModernSettings::MenuLabel(ALTEngine::Bootstrap::ModernFeature::LiveMinimap),
                             StringId::LiveMinimap, StringId::DescLiveMinimap,
                             ALTEngine::Bootstrap::ModernFeature::LiveMinimap),
@@ -488,7 +491,8 @@ namespace ALTEngine::Menu
     MenuNode BuildMainMenuTree(const std::vector<std::string>& resolutionLabels, const MenuSettingsSnapshot& settings,
                                ALTEngine::Bootstrap::KeyBindings& keyBindings, ALTEngine::Bootstrap::AudioSettings& audioSettings,
                                bool includeCredits,
-                               const std::vector<std::string>& levelSelectLabels)
+                               const std::vector<std::string>& levelSelectLabels,
+                               bool explorerMode)
     {
         using ALTEngine::Bootstrap::StringId;
 
@@ -515,6 +519,9 @@ namespace ALTEngine::Menu
         }
         top.push_back(Action("Start Game", StringId::StartGame));
         top.push_back(Action("Multiplayer", StringId::Multiplayer));
+        // OURS: Modern > Explorer Mode. The internal label is not the
+        // toggle's own "Explorer Mode", for the reason given above.
+        if (explorerMode) { top.push_back(Action(EXPLORER_ACTION_LABEL, StringId::ExplorerMode)); }
         top.push_back(Action("Load Game", StringId::LoadGame));
         top.push_back(Options(resolutionLabels, settings, keyBindings, audioSettings, includeCredits));
         return List("Main Menu", top);

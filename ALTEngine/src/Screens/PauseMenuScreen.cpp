@@ -1,3 +1,4 @@
+#include "../Game/GeneratedLevel.h"
 #include "PauseMenuScreen.h"
 
 #include "MenuStyle.h"
@@ -622,6 +623,14 @@ namespace ALTEngine::Screens
                     {
                         path = { root.children.empty() ? 0 : static_cast<int>(root.children.size()) - 1 };
                     }
+                }
+                else if (r == EnterResult::Toggled && deepest.label == "Save Game"
+                         && ALTEngine::Game::GeneratedLevel::Active())
+                {
+                    // OURS: Explorer Mode. A save holds a level's number, not
+                    // a generated level, so there is nothing to save: the seed
+                    // on the Explorer Mode screen brings the level back. Nothing
+                    // opens.
                 }
                 else if (r == EnterResult::Toggled && (deepest.label == "Save Game" || deepest.label == "Load Game"))
                 {

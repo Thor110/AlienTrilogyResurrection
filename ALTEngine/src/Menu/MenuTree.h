@@ -23,6 +23,8 @@ namespace ALTEngine::Menu
     // a constant so the two places that must agree cannot drift again - they
     // already did once, as two separate string literals.
     inline constexpr const char* LEVEL_SELECT_LIST_LABEL = "Level Select List";
+    // OURS: the main menu's Explorer Mode entry, as MenuResult::action reports it.
+    inline constexpr const char* EXPLORER_ACTION_LABEL = "Explorer";
 
     // OPTOBJ.BND model indices - CONFIRMED against the real OPTOBJ.BND
     // (Edward, 2026): all 14 sections' identifier bytes match this list
@@ -118,5 +120,6 @@ namespace ALTEngine::Menu
     MenuNode BuildMainMenuTree(const std::vector<std::string>& resolutionLabels, const MenuSettingsSnapshot& settings,
                                 ALTEngine::Bootstrap::KeyBindings& keyBindings, ALTEngine::Bootstrap::AudioSettings& audioSettings,
                                 bool includeCredits = true,
-                                const std::vector<std::string>& levelSelectLabels = {});
+                                const std::vector<std::string>& levelSelectLabels = {},
+                                bool explorerMode = false);
 }

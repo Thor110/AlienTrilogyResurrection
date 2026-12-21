@@ -1,7 +1,7 @@
 # Handoff
 
 Where ALTEngine stands, how the work is done, and what is open - for picking the project up in a new session.
-Last updated after ALTEngine-update-219-347 (20 December 2026). Version 1.0.0 is with testers on Discord; the repository is on
+Last updated after ALTEngine-update-221-348 (20 December 2026). Version 1.0.0 is with testers on Discord; the repository is on
 1.0.1.
 
 ## Sieve is optional (Edward, round 324: a standing rule)
@@ -38,7 +38,7 @@ so in a comment marked `OURS`. The Modern options are the deliberate departures,
   decline it in one line. Each zip holds every file changed against `origin/main` (including new files), and the
   message says which files were deleted, if any. Number them on from the last (the last was zip200). **From now on they're named `ALTEngine-update-NNN-RRR.zip`** (RRR the round's number, WoWEngine's update, since
 round 321; SIEVE-UPDATES.md is the shared log)
-  (the last was ALTEngine-update-219-347), as the other two projects' are `WoWEngine-update-NNN.zip` and
+  (the last was ALTEngine-update-221-348, which holds 220's files as well), as the other two projects' are `WoWEngine-update-NNN.zip` and
   `Potentia-update-NNN.zip` (Edward, 30 November 2026): the numbers are to go into each project's version manifest,
   tying saves, records and builds to the update they came from.
   The command used: `(git diff --name-only --diff-filter=d origin/main; git ls-files --others --exclude-standard) | sort -u | zip -q ALTEngine-update-NNN-RRR.zip -@`
@@ -142,6 +142,13 @@ Stages, in order. 1-4 are global (they suit the original too, and ALTViewer's pa
 
 ## Open
 
+- **Explorer Mode** (zips 220-348 and 221-348; `Notes/procedural-levels.md`, "Explorer Mode: the generator
+  in the game" and "Mixing levels"): the level generator is in the engine (`src/Game/LevelGen.cpp`), reached
+  from the main menu with Options > Modern > Explorer Mode on. It mixes up to three levels of one episode
+  (Mix Levels); a mixed level has its own graphics file and the renderer reads up to twenty texture pages
+  (`Formats::LEVEL_PAGE_SLOTS`). A mixed level has been loaded and looked at but not played through. Next
+  for it: locked doors with their switches, lifts checked in play, the seam between two levels' walls, the
+  seed shown in play, the screen's text in the other languages. Edward has not yet played it.
 - **Tester feedback on 1.0.0** - the main source of work next. Changes go under `## 1.0.1` in PATCH-NOTES.md.
 - **The face hug** (BUG-REPORTS.md, 8): whether the drain while it slides off and the body's acid match the
   original. Needs the disassembly at LAB_00030918 and the common task (LAB_000342b4); the decompile has

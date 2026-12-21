@@ -260,6 +260,8 @@ The build also makes `ALTLevelScan`, which checks every level for faces whose te
 
 It also makes `ALTLevelCatalogue`, which writes every level out as plain data (cells, objects, scripts, faces and texture pages) for the procedural-levels work: `ALTLevelCatalogue <install>/CD --out <folder>`. The scripts in `ALTEngine/tools/LevelCatalogue` cut the levels into pieces from that and draw them; see `Notes/procedural-levels.md`. The result is kept as a page in `docs/`, the repository's GitHub Pages site.
 
+`ALTLevelGenerate` is the engine's own level generator from the command line: `ALTLevelGenerate <install>/CD/SECT11/L111LEV.MAP <seed> <pieces> <out.MAP>` writes a new level in the original's format, put together from that level's pieces (add `noturn`, `nocreatures` or `nopickups` to switch those off; add `with <another level.MAP>`, up to three times, to mix levels, which also writes a graphics file beside the new level). In the game it is **Explorer Mode**: turn on Options > Modern > Explorer Mode and it appears in the main menu, with a screen for the seed and every choice, mixing levels among them.
+
 ### Multiplayer: the port to open
 
 > **IMPORTANT: the player hosting a game must allow UDP port 27960 in.**

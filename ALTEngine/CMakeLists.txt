@@ -98,6 +98,7 @@ add_library(ALTGame STATIC
     src/Game/TextureUse.cpp
     src/Game/TextureBlank.cpp
     src/Game/LevelOcclusion.cpp
+    src/Game/LevelGen.cpp
     src/Net/UdpSocket.cpp
     src/Net/Protocol.cpp
     src/Net/Session.cpp
@@ -134,6 +135,11 @@ if (ALTENGINE_BUILD_TOOLS)
     # procedural-levels catalogue (src/Tools/LevelCatalogueMain.cpp).
     add_executable(ALTLevelCatalogue src/Tools/LevelCatalogueMain.cpp)
     target_link_libraries(ALTLevelCatalogue PRIVATE ALTFormats alt_warnings nlohmann_json::nlohmann_json)
+
+    # ALTLevelGenerate - builds a generated level file as Explorer Mode
+    # does (src/Tools/LevelGenerateMain.cpp).
+    add_executable(ALTLevelGenerate src/Tools/LevelGenerateMain.cpp)
+    target_link_libraries(ALTLevelGenerate PRIVATE ALTGame ALTFormats alt_warnings)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -148,6 +154,7 @@ if (ALTENGINE_BUILD_TESTS)
     add_executable(ALTEngineTests
         tests/TestMain.cpp
         tests/LevelLoaderTests.cpp
+        tests/LevelGenTests.cpp
         tests/TriggerTests.cpp
         tests/DoorTests.cpp
         tests/StringTableTests.cpp
@@ -392,6 +399,7 @@ add_executable(ALTEngine
     src/Screens/MultiplayerResultsScreen.cpp
     src/Screens/TextFieldEditor.cpp
     src/Screens/MultiplayerScreens.cpp
+    src/Screens/ExplorerScreen.cpp
     src/Renderer/Mat4.h
     src/Renderer/ModelRenderer.cpp
     src/Renderer/ModelPreview.cpp

@@ -163,6 +163,8 @@ namespace ALTEngine::Bootstrap
         case StringId::PressAPadButtonToBind: return "PressAPadButtonToBind";
         case StringId::PadTurnSpeed: return "PadTurnSpeed";
         case StringId::DescJoystick: return "DescJoystick";
+        case StringId::ExplorerMode: return "ExplorerMode";
+        case StringId::DescExplorerMode: return "DescExplorerMode";
         case StringId::DescLevelTimer: return "DescLevelTimer";
         case StringId::AssessmentTime: return "AssessmentTime";
         case StringId::AssessmentRun: return "AssessmentRun";
@@ -519,6 +521,8 @@ namespace ALTEngine::Bootstrap
         if (name == "PressAPadButtonToBind") { return StringId::PressAPadButtonToBind; }
         if (name == "PadTurnSpeed") { return StringId::PadTurnSpeed; }
         if (name == "DescJoystick") { return StringId::DescJoystick; }
+        if (name == "ExplorerMode") { return StringId::ExplorerMode; }
+        if (name == "DescExplorerMode") { return StringId::DescExplorerMode; }
         if (name == "DescLevelTimer") { return StringId::DescLevelTimer; }
         if (name == "AssessmentTime") { return StringId::AssessmentTime; }
         if (name == "AssessmentRun") { return StringId::AssessmentRun; }

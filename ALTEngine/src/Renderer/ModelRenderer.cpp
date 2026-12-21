@@ -22,6 +22,9 @@
 
 namespace ALTEngine::Renderer
 {
+    // The texture pages a level can have (Formats/RenderMesh.h).
+    inline constexpr size_t PAGE_SLOTS = ALTEngine::Formats::LEVEL_PAGE_SLOTS;
+
     namespace
     {
         // For logging only - ModelCacheKey itself stays a cheap
@@ -100,7 +103,7 @@ namespace ALTEngine::Renderer
 
         struct LoadedLevel
         {
-            std::array<LevelSubGroup, 5> groups;
+            std::array<LevelSubGroup, PAGE_SLOTS> groups;
 
             // Retained so the light colours can be re-resolved and the
             // vertex buffers rebuilt when a blink record changes state.
@@ -130,17 +133,17 @@ namespace ALTEngine::Renderer
             // cannot express. Every animator in L111 keeps all of its output
             // frames on one page, so this does not happen there - but it is
             // checked rather than assumed.
-            std::array<size_t, 5> groupVertexCounts{};
+            std::array<size_t, PAGE_SLOTS> groupVertexCounts{};
 
             // The faces of the other two fills (Formats::FaceFill), one
             // sub-group per page each, with their own copy of the page keyed
             // on palette word 0: cut-out faces (routines 4-6, 26, 28) drawn
             // with the ordinary pipeline, see-through ones (12, 13, 34, 30,
             // 32) with the half-blend pipeline after everything else.
-            std::array<LevelSubGroup, 5> cutoutGroups;
-            std::array<LevelSubGroup, 5> translucentGroups;
-            std::array<size_t, 5> cutoutVertexCounts{};
-            std::array<size_t, 5> translucentVertexCounts{};
+            std::array<LevelSubGroup, PAGE_SLOTS> cutoutGroups;
+            std::array<LevelSubGroup, PAGE_SLOTS> translucentGroups;
+            std::array<size_t, PAGE_SLOTS> cutoutVertexCounts{};
+            std::array<size_t, PAGE_SLOTS> translucentVertexCounts{};
 
             // Which cell each level face belongs to, and the cells to draw
             // (empty: every face). The serial moves when the set does.
@@ -1594,7 +1597,10 @@ namespace ALTEngine::Renderer
             return false;
         }
 
-        if (textureSet.textures.size() != 5)
+        // Five pages, as every level of the original has. OURS: a generated
+        // level joined from several levels has five for each (Game/LevelGen.h).
+        const size_t pageCount = textureSet.textures.size();
+        if (pageCount < 5 || pageCount > PAGE_SLOTS || pageCount % 5 != 0)
         {
             SDL_Log("ModelRenderer::LoadLevel(%s): expected 5 texture groups in %s, got %zu",
                     cacheKey.c_str(), ALTEngine::Bootstrap::PathText(gfxPath).c_str(), textureSet.textures.size());
@@ -1633,7 +1639,7 @@ namespace ALTEngine::Renderer
         auto& cutoutMeshes = allFills[1];
         auto& translucentMeshes = allFills[2];
 
-        for (size_t i = 0; i < 5; ++i)
+        for (size_t i = 0; i < PAGE_SLOTS; ++i)
         {
             loadedLevel.groupVertexCounts[i] = perGroupMeshes[i].vertices.size();
             loadedLevel.cutoutVertexCounts[i] = cutoutMeshes[i].vertices.size();
@@ -1644,7 +1650,7 @@ namespace ALTEngine::Renderer
         // these page textures (they used to look for them before they were
         // made, and so never loaded).
         bool anyGroupUsed = false;
-        for (size_t i = 0; i < 5; ++i)
+        for (size_t i = 0; i < pageCount; ++i)
         {
             if (!cutoutMeshes[i].vertices.empty())
             {
@@ -1707,10 +1713,10 @@ namespace ALTEngine::Renderer
                     // Build the replacement first, and only swap once every
                     // group has uploaded. A half-applied override would leave
                     // the level partly invisible with no way back.
-                    std::array<LevelSubGroup, 5> replacement{};
+                    std::array<LevelSubGroup, PAGE_SLOTS> replacement{};
                     bool ok = true;
                     int uploaded = 0;
-                    std::array<ALTEngine::Formats::RenderMesh, 5> pageMeshes;
+                    std::array<ALTEngine::Formats::RenderMesh, PAGE_SLOTS> pageMeshes;
 
                     for (const ALTEngine::Formats::ObjFaceGroup& group : model.groups)
                     {
@@ -1719,7 +1725,7 @@ namespace ALTEngine::Renderer
                         {
                             page = std::atoi(group.materialName.c_str() + 4);
                         }
-                        if (page < 0 || page >= 5 || !loadedLevel.groups[static_cast<size_t>(page)].texture)
+                        if (page < 0 || page >= static_cast<int>(PAGE_SLOTS) || !loadedLevel.groups[static_cast<size_t>(page)].texture)
                         {
                             SDL_Log("ModelRenderer::LoadLevel(%s): level override material '%s' does not "
                                     "name a usable texture page (expected page0..page4 that the level "
@@ -1768,7 +1774,7 @@ namespace ALTEngine::Renderer
                         // Swap in. The page textures are shared, so release
                         // only the original buffers and carry the textures
                         // across onto the replacement's groups.
-                        for (size_t i = 0; i < 5; ++i)
+                        for (size_t i = 0; i < PAGE_SLOTS; ++i)
                         {
                             SDL_GPUTexture* pageTexture = loadedLevel.groups[i].texture;
                             if (loadedLevel.groups[i].vertexBuffer) { SDL_ReleaseGPUBuffer(device, loadedLevel.groups[i].vertexBuffer); }
@@ -1867,8 +1873,8 @@ namespace ALTEngine::Renderer
         namespace FM = ALTEngine::Formats;
         struct Pass
         {
-            std::array<LevelSubGroup, 5>* groups;
-            std::array<size_t, 5>* counts;
+            std::array<LevelSubGroup, PAGE_SLOTS>* groups;
+            std::array<size_t, PAGE_SLOTS>* counts;
         };
         const Pass passes[] = {
             { &level.groups, &level.groupVertexCounts },
@@ -1921,7 +1927,7 @@ namespace ALTEngine::Renderer
             FM::LevelFaceVertices face;
             for (int p = 0; p < 3 && complete; ++p)
             {
-                for (int i = 0; i < 5 && complete; ++i)
+                for (int i = 0; i < static_cast<int>(PAGE_SLOTS) && complete; ++i)
                 {
                     LevelSubGroup& group = (*passes[p].groups)[static_cast<size_t>(i)];
                     if (group.animatedFaces.empty()) { continue; }
@@ -1963,7 +1969,7 @@ namespace ALTEngine::Renderer
             const Pass& pass = passes[p];
             auto& meshes = allFills[p];
 
-            for (size_t i = 0; i < 5; ++i)
+            for (size_t i = 0; i < PAGE_SLOTS; ++i)
             {
                 LevelSubGroup& group = (*pass.groups)[i];
                 // A page this fill never had faces on has no texture to draw

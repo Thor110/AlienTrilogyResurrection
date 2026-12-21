@@ -701,9 +701,16 @@ namespace ALTEngine::Menu
             return labels;
         };
         std::vector<std::string> levelSelectLabels = buildLevelSelectLabels();
+        // OURS: the main menu's Explorer Mode entry, only while Modern >
+        // Explorer Mode is on. Read again whenever the tree is rebuilt.
+        auto explorerModeOn = []() {
+            ALTEngine::Bootstrap::Config config;
+            return ALTEngine::Bootstrap::ModernSettings(config).IsActive(ALTEngine::Bootstrap::ModernFeature::ExplorerMode);
+        };
 
         MenuNode root = BuildMainMenuTree(resolutionLabels, settingsSnapshot, keyBindings, audioSettings,
-                                          /*includeCredits=*/!startInOptionsOnly, levelSelectLabels);
+                                          /*includeCredits=*/!startInOptionsOnly, levelSelectLabels,
+                                          explorerModeOn());
         // The Options subtree. Found by LABEL rather than the hardcoded
         // root.children[3] it used to be - that index silently pointed at the
         // wrong node the moment anything was inserted above it in the main menu.
@@ -1090,11 +1097,14 @@ namespace ALTEngine::Menu
                         // point touches the old tree.
                         if (parentLabel == ALTEngine::Bootstrap::ModernSettings::MenuLabel(
                                                ALTEngine::Bootstrap::ModernFeature::LevelSelect)
+                            || parentLabel == ALTEngine::Bootstrap::ModernSettings::MenuLabel(
+                                                  ALTEngine::Bootstrap::ModernFeature::ExplorerMode)
                             || parentLabel == "Enable All")
                         {
                             levelSelectLabels = buildLevelSelectLabels();
                             root = BuildMainMenuTree(resolutionLabels, settingsSnapshot, keyBindings, audioSettings,
-                                                     /*includeCredits=*/!startInOptionsOnly, levelSelectLabels);
+                                                     /*includeCredits=*/!startInOptionsOnly, levelSelectLabels,
+                                          explorerModeOn());
 
                             // BuildMainMenuTree always includes Options, so this
                             // cannot fail - but do not dereference null if it

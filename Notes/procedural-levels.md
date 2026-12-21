@@ -241,6 +241,144 @@ into at most five pages and renumbering every face; the 128 lights and the textu
 renumbered; door and lift models gathered into one file; the creature types of both levels in the header. None
 of it is hard, but it writes a graphics file as well as a level file, so it is its own step.
 
+## Explorer Mode: the generator in the game (ALTEngine-update-220-348)
+
+Edward: continue, make sure the mode can be reached from the main menu, and give an "Explorer Mode" full
+control over the seed and the options, as in the other projects.
+
+**What there is now.** The cutting and joining from `tools/LevelCatalogue` is in the engine as
+`src/Game/LevelGen.cpp` (OURS). It takes an installed level file and a seed and gives a level file in the
+original's format; the rest of the engine loads it as it loads any level. The Python scripts stay as the
+trial bench and for the pictures.
+
+- **Options > Modern > Explorer Mode** (off until turned on) adds **Explorer Mode** to the main menu, under
+  Multiplayer. With Modern off the main menu is the original's.
+- **The Explorer Mode screen**: Start; Seed (Enter to type one, left and right to step); New Random Seed;
+  Level Pieces From (Any, where the seed picks, or one of 27 levels); Size (4 to 40 pieces); Turn Pieces;
+  Creatures; Pickups; After The Exit (Next Seed, an endless run with the weapons kept, or Back Here). The
+  choices are kept in the config file (`ExplorerSeed`, `ExplorerSource`, `ExplorerPieces`,
+  `ExplorerTurnPieces`, `ExplorerCreatures`, `ExplorerPickups`, `ExplorerEndless`; `ExplorerMix` came with
+  mixing, below).
+- **The same seed and choices always give the same level.** A seed whose first layout has no exit that can be
+  walked to tries again in a fixed order (24 tries), and a size that gives nothing passes to the nearest sizes
+  (2, 4, 6, 8 either way), also in a fixed order. The log says when a size other than the one asked for was
+  used.
+- **The level file** is written to an `Explorer` folder beside the program. The installed levels are not
+  touched. The level plays with its source level's graphics, sounds, music and sprites.
+- **No briefing and no assessment**: the source level's would describe another level. On the exit an endless
+  run goes straight to the next seed.
+- **No saving** in a generated level: a save holds a level's number, so it would bring back the original
+  level. Save Game in the pause menu does nothing there. Loading a save from the pause menu ends the run and
+  starts the campaign at the saved level.
+- `ALTLevelGenerate <level.MAP> <seed> <pieces> <out.MAP> [noturn] [nocreatures] [nopickups]` makes a file
+  from the command line; with only the level it says how many pieces the level cuts into.
+
+**Doors: a fault found in play, and the rule now.** In the original a door opens when the player presses the
+use key on the cells in front of it (a trigger whose command is "open door"), and a locked door needs a
+switch first. Those cells lie in the piece next to the door, not in the door's own piece. The first engine
+version copied each piece's triggers on their own, so the door's command was dropped and the door never
+opened; this was caught by walking into one. Two changes:
+
+- A trigger's door command that finds no door in its own piece takes the nearest copy of that door.
+- Every door in a generated level is hung unlocked and given cells on both sides that open it, because a door
+  may be met from the side that had no cells, or before its switch. A level whose trigger or command table
+  has no room left for a door's cells is not counted as walkable. Locked doors with their switches, in an
+  order that can be played, are left for later.
+
+The Python `join.py` still has the old behaviour: its doors open only where the neighbouring piece happens to
+be the original neighbour.
+
+**Sources.** 27 campaign levels are offered: 1.1.1, 1.1.2, 1.2.2, 1.3.1, 1.4.1, 1.5.4, 1.5.5, 1.6.1, 2.1.1,
+2.1.2, 2.1.3, 2.2.2, 2.3.2, 2.4.2, 2.4.3, 2.6.2, 2.6.3, 3.2.1 to 3.2.4, 3.3.1, 3.5.1 to 3.5.3, 3.8.1, 3.9.1.
+Left out: 1.1.3, 1.1.4 and 1.1.5 (no usable pieces), 1.6.2, 2.3.1, 3.2.5 and 3.7.1 (no layout with an exit),
+3.1.1 (built, but the exit was not shown walkable). The multiplayer maps are not offered.
+
+Checked:
+
+- The generator on every one of the 27 sources, four seeds each: at 12 pieces 108 of 108 built with a
+  walkable exit; at 24, 108 built and 107 walkable; at 40, 105 built and 102 walkable; at 6, 101 built, all
+  walkable (1.2.2 and 1.3.1 need more pieces, and take the next size up). No level had a door left without
+  cells to open it.
+- **Played from the main menu** in a test install: Modern > Explorer Mode on, the main menu's entry, the
+  screen (seed typed, source and size changed), 1.2.2 seed 42 and 1.1.1 seed 13. In 1.1.1 seed 13 (size 6):
+  the first door opened with the use key ("DOOR ACTIVATED"), then the corridor, the second door the same way,
+  and the exit room; stepping on the exit's cells ended the level and the run went on to seed 14, as the log
+  and the screen's "LAST LEVEL" line both said. Save Game in the pause menu opened nothing. Exit Game led
+  back to the Explorer Mode screen. The installed level file was unchanged afterwards.
+- The engine's tests: 329 run, none failed (four new: bad input to the generator refused with a reason, and
+  the generated level standing in only for its own level).
+
+Not checked: lifts in a generated level; a locked door's notice; a death in a run; loading a save from the
+pause menu during a run; a gamepad on the Explorer Mode screen; the screen in the other five languages (the
+two new menu strings are English only, and the screen's own rows are English as the multiplayer screens
+are); Windows and macOS builds (built and run on Linux only); long runs; sizes above 12 in play.
+
+Known and left:
+
+- Mixing pieces from different levels came next: see "Mixing levels" below.
+- The exit can only be relied on where the flood fill reaches it without a lift.
+- The pause menu's Mission text is the source level's.
+- Nothing shows the seed during play; the Explorer Mode screen shows the last one played, and the log has
+  every one.
+
+## Mixing levels: pieces of up to three levels in one (ALTEngine-update-221-348)
+
+Edward: mix levels.
+
+**What there is now.** The Explorer Mode screen has a new row, **Mix Levels**: Off, 2 or 3. The first level
+is the one in "Level Pieces From" (or the seed's pick); the seed picks the others from the same episode, all
+different, and the row names them. The level starts in the first level; the pieces after that come from all
+of them. Config key `ExplorerMix`. The generator itself takes up to four levels.
+
+How it is done (`src/Game/LevelGen.cpp`, OURS):
+
+- **Textures.** Every level has five texture pages with their own colours, all in use, so nothing is packed:
+  the mixed level gets a graphics file of its own holding each level's five pages one after the other (10
+  or 15 pages). A face's texture number counts through the pages' lists in order, so the later levels'
+  numbers are moved on by the count before them. The renderer read five pages; it now reads up to twenty.
+- **Animated textures.** The later levels' animators and their frame lists follow the first's; faces that
+  name an animator, and "change texture" commands, are moved on to match.
+- **Lights.** A level has one table of 128 lights. A later level's light is given a slot that already holds
+  the same light where there is one, then a free slot, then the nearest light; the report counts the last
+  kind. None was needed in any level made so far.
+- **Door and lift models** are gathered into the one file with new numbers, their faces' textures moved on.
+  A level's models are not always numbered without gaps (1.5.5 has only model 1), so each keeps its own
+  number, moved past the levels before. Doors whose level has no model for them (the third episode's) are
+  given a number that no file holds, so that they do not take another level's model.
+- **Files.** `Explorer/EXP_<levels>.MAP` and, when mixed, `.B16` beside it, named by the levels used.
+- `ALTLevelGenerate <level.MAP> <seed> <pieces> <out.MAP> with <other.MAP> [with <third.MAP>]` does the same
+  from the command line and writes the graphics file beside the level file.
+
+**A fault corrected on the way.** Command 9 was taken to point at a path node. It is "change texture" and
+its target is an animator. The generator had been renumbering it as a path node; it now leaves it alone in a
+level from one source and moves it with the animators in a mix.
+
+Checked:
+
+- A level from one source is the same file, byte for byte, as before the change.
+- 108 mixed levels at 20 pieces (pairs and threes inside each episode, two seeds each): all built with a
+  walkable exit. In each, every face's texture, every model's texture, every animator, every door and lift
+  model and every command's target was looked up in the files written and found. No light was approximated.
+- In the game, from the main menu: Mix 3 on 1.1.1 seed 5 gave 1.1.1 + 1.5.4 + 1.1.2, and Mix 2 on 1.1.1
+  seed 3 gave 1.1.1 + 1.3.1 with five doors. Both loaded and the start rooms drew with each level's own
+  wall textures side by side.
+- The engine's tests: 331 run, none failed (two new: a mix refuses no levels, too many, and files that are
+  not levels; the mixed graphics file is given only for its own level).
+
+Not checked: **a mixed level played through to its exit; a door or a lift from a second level seen working
+in play; animated textures and scripted lights from a second level seen in play.** My walk in the game was
+with the no-clipping test option and left the level after the first rooms, so it shows only that the level
+loads and draws. Also not checked: creatures from a second level whose kind the first level does not have.
+
+Known and left:
+
+- Mixing is inside one episode only. Across episodes it would build, but colony, prison and ship walls meet
+  with nothing between them.
+- Even inside an episode the seam between two levels' wall styles is plain: no doorway or frame is put there.
+- The mixed level plays with the first level's sounds, music and sprites.
+- The mixed graphics file has more than five pages, so a mixed level is for ALTEngine only. A level from one
+  source is still a file the original could read.
+
 ## Ideas added with the catalogue (Edward, 20 December 2026): noted, not yet evaluated
 
 - **Lay the options out so people can generate whatever they want**, with levels blending seamlessly. Proposed

@@ -95,6 +95,12 @@ namespace ALTEngine::Bootstrap
         // Weapon Select, removed - see below.)
         AutoMapperZoom = 13,
 
+        // Adds Explorer Mode to the main menu: levels put together from
+        // pieces of the original's levels by a seed (Game/LevelGen.h), with a
+        // screen to set the seed and every choice. The original has no such
+        // mode. OURS.
+        ExplorerMode = 14,
+
         // New features go at the END of this list: a network game sends the
         // host's choices as a bit per value (SessionRules). (Pause Weapon
         // Select was the last, value 12: removed in zip 171, the original's
@@ -145,6 +151,7 @@ namespace ALTEngine::Bootstrap
             ModernFeature::SaveAnywhere,
             ModernFeature::LevelTimer,
             ModernFeature::AutoMapperZoom,
+            ModernFeature::ExplorerMode,
         };
 
         static constexpr NetworkRule NetworkRuleFor(ModernFeature feature)
@@ -157,6 +164,7 @@ namespace ALTEngine::Bootstrap
             case ModernFeature::LevelSelect:
             case ModernFeature::LevelTimer:
             case ModernFeature::AutoMapperZoom:
+            case ModernFeature::ExplorerMode:
                 return NetworkRule::Local;
             case ModernFeature::EnableCheats:
             case ModernFeature::PlayerJumping:
@@ -301,6 +309,7 @@ namespace ALTEngine::Bootstrap
             case ModernFeature::SaveAnywhere: return "Save Anywhere";
             case ModernFeature::LevelTimer: return "Level Timer";
             case ModernFeature::AutoMapperZoom: return "Auto Mapper Zoom";
+            case ModernFeature::ExplorerMode: return "Explorer Mode";
             }
             return "";
         }
@@ -321,6 +330,7 @@ namespace ALTEngine::Bootstrap
             case ModernFeature::SaveAnywhere: return "ModernSaveAnywhere";
             case ModernFeature::LevelTimer: return "ModernLevelTimer";
             case ModernFeature::AutoMapperZoom: return "ModernAutoMapperZoom";
+            case ModernFeature::ExplorerMode: return "ModernExplorerMode";
             }
             return "ModernUnknown";
         }

@@ -202,6 +202,9 @@ namespace ALTEngine::Bootstrap
         PressAPadButtonToBind,
         PadTurnSpeed,
         DescJoystick,
+        // Modern: Explorer Mode, and its entry in the main menu. OURS.
+        ExplorerMode,
+        DescExplorerMode,
 
 
         // The original game's own text, extracted from LANGUAGE/*.BIN. The

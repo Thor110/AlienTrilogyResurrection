@@ -373,15 +373,15 @@ namespace ALTEngine::Formats
         return result;
     }
 
-    std::array<RenderMesh, 5> BuildRenderMeshPerGroup(const ModelMesh& mesh, const std::vector<BxRectangle>& uvRects,
+    std::array<RenderMesh, LEVEL_PAGE_SLOTS> BuildRenderMeshPerGroup(const ModelMesh& mesh, const std::vector<BxRectangle>& uvRects,
                                                      bool honourEngineMarker)
     {
-        std::array<RenderMesh, 5> result;
+        std::array<RenderMesh, LEVEL_PAGE_SLOTS> result;
 
         for (const auto& q : mesh.quads)
         {
             ResolvedLevelTexture resolved = ResolveLevelTexture(q.texIndex, uvRects);
-            int group = (resolved.groupIndex >= 0 && resolved.groupIndex < 5) ? resolved.groupIndex : 0;
+            int group = (resolved.groupIndex >= 0 && resolved.groupIndex < static_cast<int>(LEVEL_PAGE_SLOTS)) ? resolved.groupIndex : 0;
             // ALTENGINE ONLY: a door or lift face an engine-only edit turned
             // over (EngineModelFaceEdits.h) shows from both sides. The original
             // hides it from the front.
@@ -409,10 +409,10 @@ namespace ALTEngine::Formats
         void BuildLevelFills(const LevelGeometry& level, const std::vector<BxRectangle>& uvRects,
                              const std::vector<FaceUvRotation>& uvRotations, const LightTable* lights,
                              const TextureAnimator* animator, const std::array<bool, 3>& wanted,
-                             std::array<std::array<RenderMesh, 5>, 3>& result);
+                             std::array<std::array<RenderMesh, LEVEL_PAGE_SLOTS>, 3>& result);
     }
 
-    std::array<RenderMesh, 5> BuildLevelRenderMeshPerGroup(const LevelGeometry& level,
+    std::array<RenderMesh, LEVEL_PAGE_SLOTS> BuildLevelRenderMeshPerGroup(const LevelGeometry& level,
                                                             const std::vector<BxRectangle>& uvRects,
                                                             const std::vector<FaceUvRotation>& uvRotations,
                                                             const LightTable* lights,
@@ -423,18 +423,18 @@ namespace ALTEngine::Formats
         if (slot < 0) { return {}; }
         std::array<bool, 3> wanted{};
         wanted[static_cast<size_t>(slot)] = true;
-        std::array<std::array<RenderMesh, 5>, 3> all;
+        std::array<std::array<RenderMesh, LEVEL_PAGE_SLOTS>, 3> all;
         BuildLevelFills(level, uvRects, uvRotations, lights, animator, wanted, all);
         return std::move(all[static_cast<size_t>(slot)]);
     }
 
-    std::array<std::array<RenderMesh, 5>, 3> BuildLevelRenderMeshAllFills(const LevelGeometry& level,
+    std::array<std::array<RenderMesh, LEVEL_PAGE_SLOTS>, 3> BuildLevelRenderMeshAllFills(const LevelGeometry& level,
                                                                          const std::vector<BxRectangle>& uvRects,
                                                                          const std::vector<FaceUvRotation>& uvRotations,
                                                                          const LightTable* lights,
                                                                          const TextureAnimator* animator)
     {
-        std::array<std::array<RenderMesh, 5>, 3> all;
+        std::array<std::array<RenderMesh, LEVEL_PAGE_SLOTS>, 3> all;
         BuildLevelFills(level, uvRects, uvRotations, lights, animator, { true, true, true }, all);
         return all;
     }
@@ -478,7 +478,7 @@ namespace ALTEngine::Formats
             // from its BX chunk's own tag digits) selects the output
             // group directly - not a computed/cumulative index. Fallback
             // (out-of-range texIndex) -> group 0, see header comment.
-            plan.group = (resolved.groupIndex >= 0 && resolved.groupIndex < 5) ? resolved.groupIndex : 0;
+            plan.group = (resolved.groupIndex >= 0 && resolved.groupIndex < static_cast<int>(LEVEL_PAGE_SLOTS)) ? resolved.groupIndex : 0;
 
             std::array<Uv, 4> uvs = ComputeLevelQuadUvs(q, uvRects);
 
@@ -557,7 +557,7 @@ namespace ALTEngine::Formats
     void BuildLevelFills(const LevelGeometry& level, const std::vector<BxRectangle>& uvRects,
                          const std::vector<FaceUvRotation>& uvRotations, const LightTable* lights,
                          const TextureAnimator* animator, const std::array<bool, 3>& wanted,
-                         std::array<std::array<RenderMesh, 5>, 3>& all)
+                         std::array<std::array<RenderMesh, LEVEL_PAGE_SLOTS>, 3>& all)
     {
         for (size_t faceIndex = 0; faceIndex < level.quads.size(); ++faceIndex)
         {

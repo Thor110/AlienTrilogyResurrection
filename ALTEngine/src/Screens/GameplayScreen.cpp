@@ -1,3 +1,4 @@
+#include "../Game/GeneratedLevel.h"
 #include "GameplayScreen.h"
 #include "../Bootstrap/FsUtil.h"
 #include "PauseMenuScreen.h"
@@ -199,6 +200,11 @@ namespace ALTEngine::Screens
         // them, then its number, texture, routine and corners - for listing
         // faces by hand (data/LevelCleanupExtra.json, Patches.json). The
         // corners place a face whether the level was cleaned or not.
+        // A door's or lift's model is registered once for each texture page it
+        // uses, under model * this + page. It was 8 when a level had five
+        // pages; a generated level joined from several has up to twenty.
+        constexpr int LEVEL_MODEL_PAGE_STRIDE = 32;
+
         void LogShotFace(const ALTEngine::Formats::LevelGeometry& level, const std::string& digits, int face)
         {
             if (face < 0 || static_cast<size_t>(face) >= level.quads.size()) { return; }
@@ -324,7 +330,27 @@ namespace ALTEngine::Screens
             }
         }
         auto mapPath = FindInSectFolders(cdDirectory, "L" + digits + "LEV.MAP");
+        // OURS: Explorer Mode. A generated level stands in for this one; its
+        // graphics, sounds and sprites are still this level's own.
+        if (const std::filesystem::path* generated = ALTEngine::Game::GeneratedLevel::PathFor(digits))
+        {
+            mapPath = *generated;
+        }
         auto gfxPath = FindInSectFolders(cdDirectory, digits + "GFX.B16");
+        // A level joined from several levels brings its own graphics file,
+        // with five texture pages for each of them. The door and lift models
+        // are drawn a page at a time, so they need to know how many there are.
+        int levelPageCount = 5;
+        if (const std::filesystem::path* joined = ALTEngine::Game::GeneratedLevel::GraphicsFor(digits))
+        {
+            gfxPath = *joined;
+            try
+            {
+                levelPageCount = std::clamp(static_cast<int>(ALTEngine::Formats::BndTextureLoader::Load(*joined).textures.size()),
+                                            5, static_cast<int>(ALTEngine::Formats::LEVEL_PAGE_SLOTS));
+            }
+            catch (const std::exception&) { levelPageCount = 5; }
+        }
 
         bool levelReady = false;
         std::string cacheKey = "LEVEL:" + digits;
@@ -1478,7 +1504,7 @@ namespace ALTEngine::Screens
                                 if (page >= levelTextures.textures.size()) { continue; }
                                 ALTEngine::Renderer::ModelCacheKey key{
                                     ALTEngine::Renderer::ModelCatalog::LevelDoor,
-                                    static_cast<int>(m) * 8 + static_cast<int>(page) };
+                                    static_cast<int>(m) * LEVEL_MODEL_PAGE_STRIDE + static_cast<int>(page) };
                                 ModelRenderer::RegisterMesh(key, groups[page], levelTextures.textures[page]);
                             }
                         }
@@ -1491,13 +1517,13 @@ namespace ALTEngine::Screens
                             const auto& door = level.doors[d];
                             auto& ds = doorStates[d];
                             ds.placedFirst = placedObjects.size();
-                            ds.placedCount = 5;
+                            ds.placedCount = levelPageCount;
 
-                            for (int page = 0; page < 5; ++page)
+                            for (int page = 0; page < levelPageCount; ++page)
                             {
                                 ALTEngine::Renderer::ModelCacheKey key{
                                     ALTEngine::Renderer::ModelCatalog::LevelDoor,
-                                    static_cast<int>(door.modelIndex) * 8 + page };
+                                    static_cast<int>(door.modelIndex) * LEVEL_MODEL_PAGE_STRIDE + page };
 
                                 ALTEngine::Renderer::PlacedObject placed;
                                 placed.cacheKey = key;
@@ -1539,7 +1565,7 @@ namespace ALTEngine::Screens
                                     if (groups[page].indices.empty() || page >= levelTextures.textures.size()) { continue; }
                                     ALTEngine::Renderer::ModelCacheKey key{
                                         ALTEngine::Renderer::ModelCatalog::LevelLift,
-                                        static_cast<int>(m) * 8 + static_cast<int>(page) };
+                                        static_cast<int>(m) * LEVEL_MODEL_PAGE_STRIDE + static_cast<int>(page) };
                                     ModelRenderer::RegisterMesh(key, groups[page], levelTextures.textures[page]);
                                 }
                             }
@@ -1561,10 +1587,10 @@ namespace ALTEngine::Screens
                                     continue;
                                 }
                                 const int mesh = lift.model;
-                                for (int page = 0; page < 5; ++page)
+                                for (int page = 0; page < levelPageCount; ++page)
                                 {
                                     ALTEngine::Renderer::PlacedObject placed;
-                                    placed.cacheKey = { ALTEngine::Renderer::ModelCatalog::LevelLift, mesh * 8 + page };
+                                    placed.cacheKey = { ALTEngine::Renderer::ModelCatalog::LevelLift, mesh * LEVEL_MODEL_PAGE_STRIDE + page };
                                     placed.x = lift.DrawX() - originX;
                                     placed.y = lift.PlatformY();
                                     placed.z = lift.DrawZ() - originZ;
