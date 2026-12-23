@@ -1392,7 +1392,7 @@ namespace ALTEngine::Game::LevelGen
             // made where its own level ran on unchanged. So the wall above the
             // lower ceiling, and the riser below the higher floor, are put in here,
             // with the plain wall panel of the level whose room they are seen from.
-            int headers = 0, risers = 0, frames = 0;
+            int headers = 0, risers = 0, frames = 0, frameTextures = 0;
             {
                 auto worldX = [&](int X) { return static_cast<int16_t>(std::lround((X - W1 / 2.0) * 512.0)); };
                 auto worldZ = [&](int Z) { return static_cast<int16_t>(std::lround((Z - H1 / 2.0) * 512.0)); };
@@ -1452,14 +1452,46 @@ namespace ALTEngine::Game::LevelGen
                 // between. A shallow rib is stood in the join: a jamb at each end of
                 // the opening and a lintel under the lower ceiling, as the levels'
                 // own bulkheads have. It is for the eye only: no cell is closed.
+                //
+                // It wears what the level's own ribs and posts wear (FrameFace),
+                // laid as that face lays it: `lay` says which corner of the
+                // rectangle (1 = far end across, 2 = top) each of the face's
+                // corners stands on. Up a jamb the texture runs as it does up the
+                // level's own post; along the lintel it is turned to run along.
+                // A level with no such texture keeps the plain wall panel.
                 constexpr int JAMB = 128, LINTEL = 128, DEPTH = 48, VERTEX_ROOM = 56000;
+                struct Trim { const std::array<uint8_t, 20>* face = nullptr; std::array<int, 4> lay{ 0, 1, 3, 2 }; bool own = false; };
+                std::vector<Trim> trims(sources.size());
+                for (size_t si = 0; si < sources.size(); ++si)
+                {
+                    const RawMap& src = sources[si].map;
+                    trims[si].face = plainWalls[si];
+                    const int found = FrameFace(src.verts, src.faces);
+                    if (found < 0) { continue; }
+                    const auto& f = src.faces[static_cast<size_t>(found)];
+                    int lo[3] = { 1 << 20, 1 << 20, 1 << 20 }, hi[3] = { -(1 << 20), -(1 << 20), -(1 << 20) };
+                    for (int k = 0; k < 4; ++k)
+                    {
+                        const auto& v = src.verts[static_cast<size_t>(RawMap::Corner(f, k))];
+                        for (size_t a = 0; a < 3; ++a) { lo[a] = std::min<int>(lo[a], v[a]); hi[a] = std::max<int>(hi[a], v[a]); }
+                    }
+                    const size_t axis = hi[0] != lo[0] ? 0 : 2;
+                    for (int k = 0; k < 4; ++k)
+                    {
+                        const auto& v = src.verts[static_cast<size_t>(RawMap::Corner(f, k))];
+                        trims[si].lay[static_cast<size_t>(k)] = (v[axis] == hi[axis] ? 1 : 0) | (v[1] == hi[1] ? 2 : 0);
+                    }
+                    trims[si].face = &f;
+                    trims[si].own = true;
+                    ++frameTextures;
+                }
                 for (const Edge& j : plan.joins)
                 {
                     if (!options.seamFrames) { break; }
                     const size_t pa = static_cast<size_t>(j.a), pb = static_cast<size_t>(j.b);
                     if (pool[static_cast<size_t>(placed[pa].shape)].door || pool[static_cast<size_t>(placed[pb].shape)].door) { continue; }
-                    const std::array<uint8_t, 20>* plainWall = plainWalls[sourceIndex(pa)];
-                    if (!plainWall) { continue; }
+                    const Trim& trim = trims[sourceIndex(pa)];
+                    if (!trim.face) { continue; }
                     // the cells along the join, in order: (place along it, a's cell, b's cell)
                     struct Pair { int along; Cell a, b; };
                     std::vector<Pair> pairs;
@@ -1486,18 +1518,21 @@ namespace ALTEngine::Game::LevelGen
                     std::sort(pairs.begin(), pairs.end(), [](const Pair& l, const Pair& r) { return l.along < r.along; });
                     if (out.verts.size() + pairs.size() * 24 + 48 > VERTEX_ROOM) { break; }
 
-                    // a face both ways round, in the run of a's cell
+                    // a face both ways round, in the run of a's cell. The corners
+                    // come as near-low, far-low, far-high, near-high; the second
+                    // way round is the same picture in a mirror.
                     auto quad = [&](const Cell& home, const std::array<std::array<int, 3>, 4>& corners) {
                         const auto run = runs.find(home);
+                        static constexpr int AT[4] = { 0, 1, 3, 2 };   // corner of the rectangle -> place in `corners`
                         for (int side = 0; side < 2; ++side)
                         {
                             const int base = static_cast<int>(out.verts.size());
                             for (int k = 0; k < 4; ++k)
                             {
-                                const auto& c = corners[static_cast<size_t>(side ? 3 - k : k)];
+                                const auto& c = corners[static_cast<size_t>(AT[trim.lay[static_cast<size_t>(k)] ^ side])];
                                 out.verts.push_back({ static_cast<int16_t>(c[0]), static_cast<int16_t>(c[1]), static_cast<int16_t>(c[2]), 0 });
                             }
-                            std::array<uint8_t, 20> r = *plainWall;
+                            std::array<uint8_t, 20> r = *trim.face;
                             for (int k = 0; k < 4; ++k) { RawMap::SetCorner(r, k, base + k); }
                             r[19] = run->second.empty() ? uint8_t(r[19] & 0x7f) : uint8_t(run->second.front()[19] & 0x7f);
                             run->second.push_back(r);
@@ -1510,10 +1545,11 @@ namespace ALTEngine::Game::LevelGen
                     };
                     auto edge = [&](int cellAlong) { return acrossZ ? int(worldX(cellAlong)) : int(worldZ(cellAlong)); };
                     // a box's two faces across the passage and, where asked, the face along it
-                    auto slab = [&](const Cell& home, int a0, int a1, int y0, int y1) {
+                    auto slab = [&](const Cell& home, int a0, int a1, int y0, int y1, bool turned) {
                         for (int across : { -DEPTH, DEPTH })
                         {
-                            quad(home, { point(a0, across, y0), point(a1, across, y0), point(a1, across, y1), point(a0, across, y1) });
+                            if (turned) { quad(home, { point(a0, across, y0), point(a0, across, y1), point(a1, across, y1), point(a1, across, y0) }); }
+                            else { quad(home, { point(a0, across, y0), point(a1, across, y0), point(a1, across, y1), point(a0, across, y1) }); }
                         }
                     };
                     bool any = false;
@@ -1526,17 +1562,18 @@ namespace ALTEngine::Game::LevelGen
                         if (ceilingY - floorY < 768) { continue; }   // too low an opening to take anything off
                         const int lo = edge(pr.along), hi = edge(pr.along + 1), under = ceilingY - LINTEL;
                         // the lintel, and its underside
-                        slab(pr.a, lo, hi, under, ceilingY);
-                        quad(pr.a, { point(lo, -DEPTH, under), point(hi, -DEPTH, under), point(hi, DEPTH, under), point(lo, DEPTH, under) });
+                        slab(pr.a, lo, hi, under, ceilingY, trim.own);
+                        if (trim.own) { quad(pr.a, { point(lo, -DEPTH, under), point(lo, DEPTH, under), point(hi, DEPTH, under), point(hi, -DEPTH, under) }); }
+                        else { quad(pr.a, { point(lo, -DEPTH, under), point(hi, -DEPTH, under), point(hi, DEPTH, under), point(lo, DEPTH, under) }); }
                         // a jamb where the opening ends on this side, and its face to the passage
                         if (i == 0 || pairs[i - 1].along != pr.along - 1)
                         {
-                            slab(pr.a, lo, lo + JAMB, floorY, under);
+                            slab(pr.a, lo, lo + JAMB, floorY, under, false);
                             quad(pr.a, { point(lo + JAMB, -DEPTH, floorY), point(lo + JAMB, DEPTH, floorY), point(lo + JAMB, DEPTH, under), point(lo + JAMB, -DEPTH, under) });
                         }
                         if (i + 1 == pairs.size() || pairs[i + 1].along != pr.along + 1)
                         {
-                            slab(pr.a, hi - JAMB, hi, floorY, under);
+                            slab(pr.a, hi - JAMB, hi, floorY, under, false);
                             quad(pr.a, { point(hi - JAMB, -DEPTH, floorY), point(hi - JAMB, DEPTH, floorY), point(hi - JAMB, DEPTH, under), point(hi - JAMB, -DEPTH, under) });
                         }
                         any = true;
@@ -1883,7 +1920,7 @@ namespace ALTEngine::Game::LevelGen
             report.pieces = static_cast<int>(count); report.joins = static_cast<int>(plan.joins.size());
             report.turned = static_cast<int>(std::count_if(placed.begin(), placed.end(), [](const Placement& p) { return p.turn != 0; }));
             report.walls = walls; report.cellsX = W1; report.cellsZ = H1;
-            report.seamHeaders = headers; report.seamRisers = risers; report.seamFrames = frames;
+            report.seamHeaders = headers; report.seamRisers = risers; report.seamFrames = frames; report.frameTextures = frameTextures;
             report.faces = static_cast<int>(out.faces.size()) - 1; report.vertices = static_cast<int>(out.verts.size());
             report.creatures = static_cast<int>(std::count_if(out.monsters.begin(), out.monsters.end(), [&](const auto& r) { return isCreature(r[0]); }));
             report.pickups = static_cast<int>(out.pickups.size()); report.objects = static_cast<int>(out.objects.size());
@@ -2216,6 +2253,51 @@ namespace ALTEngine::Game::LevelGen
             Slice(s, 0);
             return true;
         }
+    }
+
+    int FrameFace(const std::vector<std::array<int16_t, 4>>& vertices,
+                  const std::vector<std::array<uint8_t, 20>>& faces, int* uses)
+    {
+        // texture and draw routine -> how many narrow upright faces, and the first
+        std::map<std::array<uint8_t, 3>, std::pair<int, size_t>> tally;
+        for (size_t i = 1; i < faces.size(); ++i)
+        {
+            const auto& f = faces[i];
+            if (f[18] == 8) { continue; }   // an animated face changes its texture
+            int lo[3] = { 1 << 20, 1 << 20, 1 << 20 }, hi[3] = { -(1 << 20), -(1 << 20), -(1 << 20) };
+            bool ok = true;
+            for (int k = 0; k < 4; ++k)
+            {
+                const int32_t index = RawMap::Corner(f, k);
+                if (index < 0 || static_cast<size_t>(index) >= vertices.size()) { ok = false; break; }
+                for (size_t a = 0; a < 3; ++a) { lo[a] = std::min<int>(lo[a], vertices[static_cast<size_t>(index)][a]); hi[a] = std::max<int>(hi[a], vertices[static_cast<size_t>(index)][a]); }
+            }
+            if (!ok) { continue; }
+            const int dx = hi[0] - lo[0], dy = hi[1] - lo[1], dz = hi[2] - lo[2];
+            if ((dx != 0) == (dz != 0)) { continue; }   // flat, and along one axis
+            const int wide = std::max(dx, dz);
+            if (wide > FRAME_WIDEST || dy < wide * 2) { continue; }
+            // each corner at its own corner of the rectangle, or it cannot be copied
+            int seen = 0;
+            for (int k = 0; k < 4; ++k)
+            {
+                const auto& v = vertices[static_cast<size_t>(RawMap::Corner(f, k))];
+                const int along = dx ? v[0] : v[2];
+                if ((along != lo[dx ? 0 : 2] && along != hi[dx ? 0 : 2]) || (v[1] != lo[1] && v[1] != hi[1])) { seen = 0; break; }
+                seen |= 1 << ((along == hi[dx ? 0 : 2] ? 1 : 0) | (v[1] == hi[1] ? 2 : 0));
+            }
+            if (seen != 15) { continue; }
+            auto& t = tally[{ f[16], f[17], f[18] }];
+            if (t.first++ == 0) { t.second = i; }
+        }
+        int best = 0;
+        size_t bestIndex = 0;
+        for (const auto& [key, t] : tally)
+        {
+            if (t.first > best || (t.first == best && t.second < bestIndex)) { best = t.first; bestIndex = t.second; }
+        }
+        if (uses) { *uses = best; }
+        return best >= FRAME_FEWEST ? static_cast<int>(bestIndex) : -1;
     }
 
     bool Inspect(const std::vector<uint8_t>& levelFile, SourceInfo& out, std::string& error)

@@ -102,3 +102,50 @@ TEST_CASE("Explorer Mode: a generated level stands in only for its own level")
     CHECK(!GL::Active());
     CHECK(GL::PathFor("111") == nullptr);
 }
+
+namespace
+{
+    // an upright face `wide` by `tall` at x = at, its corners in the order given
+    void AddFace(std::vector<std::array<int16_t, 4>>& v, std::vector<std::array<uint8_t, 20>>& f,
+                 int at, int wide, int tall, uint8_t texture, uint8_t routine = 0)
+    {
+        const int base = static_cast<int>(v.size());
+        v.push_back({ static_cast<int16_t>(at), 0, 0, 0 });
+        v.push_back({ static_cast<int16_t>(at), 0, static_cast<int16_t>(wide), 0 });
+        v.push_back({ static_cast<int16_t>(at), static_cast<int16_t>(tall), static_cast<int16_t>(wide), 0 });
+        v.push_back({ static_cast<int16_t>(at), static_cast<int16_t>(tall), 0, 0 });
+        std::array<uint8_t, 20> r{};
+        for (int k = 0; k < 4; ++k) { r[static_cast<size_t>(k) * 4] = uint8_t(base + k); r[static_cast<size_t>(k) * 4 + 1] = uint8_t((base + k) >> 8); }
+        r[16] = texture; r[18] = routine;
+        f.push_back(r);
+    }
+}
+
+TEST_CASE("LevelGen: a frame wears the texture the level's own narrow upright faces wear most")
+{
+    std::vector<std::array<int16_t, 4>> v;
+    std::vector<std::array<uint8_t, 20>> f(1);   // record 0 is the blank
+    for (int i = 0; i < 40; ++i) { AddFace(v, f, i, 512, 512, 3); }                    // wall panels: not narrow
+    for (int i = 0; i < 9; ++i) { AddFace(v, f, 100 + i, 128, 512, 7); }               // posts
+    for (int i = 0; i < 12; ++i) { AddFace(v, f, 200 + i, 128, 1024, 9); }             // more posts
+    for (int i = 0; i < 30; ++i) { AddFace(v, f, 300 + i, 128, 1024, 11, 8); }         // animated: never
+    for (int i = 0; i < 30; ++i) { AddFace(v, f, 400 + i, 128, 200, 13); }             // not twice as tall as wide
+    int uses = 0;
+    const int face = LG::FrameFace(v, f, &uses);
+    CHECK(face == 50);          // the first face wearing texture 9
+    CHECK(f[static_cast<size_t>(face)][16] == 9);
+    CHECK(uses == 12);
+}
+
+TEST_CASE("LevelGen: a level with too few narrow upright faces has no frame texture")
+{
+    std::vector<std::array<int16_t, 4>> v;
+    std::vector<std::array<uint8_t, 20>> f(1);
+    for (int i = 0; i < 40; ++i) { AddFace(v, f, i, 512, 512, 3); }
+    for (int i = 0; i < LG::FRAME_FEWEST - 1; ++i) { AddFace(v, f, 100 + i, 128, 512, 7); }
+    int uses = 0;
+    CHECK(LG::FrameFace(v, f, &uses) == -1);
+    CHECK(uses == LG::FRAME_FEWEST - 1);
+    f.resize(1);
+    CHECK(LG::FrameFace(v, f) == -1);
+}

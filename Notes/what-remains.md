@@ -1544,6 +1544,28 @@ Open from the lists:
   `mapDragging` the hold; events go through SDL_ConvertEventToRenderCoordinates first). Its three strings are after the Testing ones in StringId.h and Strings_English.h.
 - Left open in BUG-REPORTS.md, 12: 1, 4, 16, 22-23 and 24 want detail from the testers; 21 is level data.
 
+## ALTEngine-update-224-350: the frames at joins wear the level's own trim
+
+The frame Explorer Mode stands in a join now wears the texture that level's own narrow upright faces (posts,
+ribs, door surrounds) wear most, laid the way the level lays it, and turned to run along the lintel. Before,
+it was the commonest wall panel squeezed to the frame's width. 17 of the 27 source levels have such a
+texture; the ten hive levels have none and keep the wall panel. Nothing else about a generated level
+changes, and with Modern off nothing changes at all. The account is in `Notes/procedural-levels.md` ("Frame
+textures"); `docs/img/join_frames.jpg` shows three joins before and after.
+
+To check in play (Edward):
+
+- Whether each level's frame suits it. 1.1.x get plain dark steel, which is what their own posts are; it is
+  the least like a made doorway of the seventeen.
+- A mixed level: each frame wears the trim of the level its first piece came from.
+
+Seen while testing, not looked into: installing from the disc image the repository's notes cite, the missing
+faces and the cleanup both skip `SECT32/L381LEV.MAP` ("listed for another version of the file"). The other
+levels are done.
+
+Not done: a frame for the hive levels; the floor and ceiling at a join; the wedges beside a frame where a
+corridor's walls slope.
+
 ## ALTEngine-update-223-349: Explorer Mode dresses its joins (replaces zip 222, which it holds)
 
 Where two pieces of a generated level meet, the holes above a lower ceiling and below a higher floor are now
@@ -1557,8 +1579,8 @@ To check in play (Edward):
 - Any generated level: look up at the joins between rooms; there should be no black holes above doorways.
 - Whether the frames suit. Frames At Joins off shows the joins without them.
 
-Not done: a frame texture chosen per level; the floor and ceiling at a join; the wedges beside a frame where
-a corridor's walls slope.
+Not done: the floor and ceiling at a join; the wedges beside a frame where a corridor's walls slope. (The
+frame's texture came in 224-350.)
 
 ## ALTEngine-update-222-349: Explorer Mode keeps locked doors and works its lifts
 

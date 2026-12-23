@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -48,6 +49,7 @@ namespace ALTEngine::Game::LevelGen
         int seamHeaders = 0;      // cells along a join given the wall above the lower ceiling
         int seamRisers = 0;       // ... and the riser below the higher floor
         int seamFrames = 0;       // joins given a frame
+        int frameTextures = 0;    // source levels whose frames wear a trim of the level's own
         int attempt = 0;          // which try of the seed gave this level (0 the first)
         // More than one source level: how many, how many of the pieces came
         // from the levels after the first, and how many of their lights had
@@ -66,6 +68,17 @@ namespace ALTEngine::Game::LevelGen
         bool hasStart = false, hasExit = false;
     };
     bool Inspect(const std::vector<uint8_t>& levelFile, SourceInfo& out, std::string& error);
+
+    // What a frame in a join wears. A level's own ribs, posts and door
+    // surrounds are narrow upright faces, and most levels keep a texture for
+    // them. The answer is the first face of the commonest such texture: a
+    // flat upright face no wider than FRAME_WIDEST and at least twice as
+    // tall as wide, not an animated one. -1 where the level has fewer than
+    // FRAME_FEWEST of them (the hive levels have none): its frames then wear
+    // the plain wall panel, as before. `uses` is how many faces wear it so.
+    inline constexpr int FRAME_WIDEST = 192, FRAME_FEWEST = 8;
+    int FrameFace(const std::vector<std::array<int16_t, 4>>& vertices,
+                  const std::vector<std::array<uint8_t, 20>>& faces, int* uses = nullptr);
 
     // A level file (MAP0 or the install's trimmed MAPT) to a generated level
     // file (MAP0). The same file and options always give the same level.

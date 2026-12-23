@@ -496,9 +496,69 @@ it, as it is not in the collision grid).
 Known and left:
 
 - The frame uses the level's commonest plain wall panel, squeezed to the frame's width. It reads as a rib,
-  not as a made doorway. A proper frame texture per level, picked by hand, would look better.
+  not as a made doorway. (Changed in 224-350: see "Frame textures" below.)
 - Floors and ceilings still change texture at the join with nothing between.
 - Where a narrow piece's walls slope (the hexagonal corridors), the wedge beside the frame is not filled.
+
+## Frame textures: the frame wears the level's own trim (ALTEngine-update-224-350)
+
+Edward: frame textures.
+
+**What was wrong.** The frame at a join wore the level's commonest plain wall panel. That panel is drawn for
+a face a cell wide and a cell high; on a jamb a quarter of a cell wide it is squeezed four to one, and its
+stripes and stains come out as blotches.
+
+**What the levels do themselves.** Most levels have narrow upright faces of their own (posts, ribs, the
+sides of door surrounds, the edges of bulkheads), and keep a texture for them. Counting, in each level, the
+flat upright faces no wider than 192 units and at least twice as tall as wide, by texture:
+
+- Colony and prison levels have between 8 and 147 such faces in one texture: plain dark steel in 1.1.x, a
+  grey-green plate in 1.2.2, a striped girder in 2.1.1, a riveted plate in 2.3.x, and so on.
+- The hive levels (3.2.x, 3.3.1, 3.5.x, 3.7.1, 3.8.1, 3.9.1) have six at most, and most have none. Their
+  walls are grown, not built.
+
+**What is done now** (`FrameFace` and the frames in `Join`, `src/Game/LevelGen.cpp`, OURS):
+
+- `FrameFace` gives the first face of the texture a level's narrow upright faces wear most. Animated faces
+  are left out, as their texture changes. Fewer than eight such faces and the level has no frame texture.
+- A frame copies that face's record (texture and draw routine) and lays its corners in the same order, so
+  the texture stands on a jamb as it stands on the level's own post. Along the lintel and its underside it
+  is turned a quarter, to run along.
+- A level with no frame texture keeps the plain wall panel, as before.
+- In a mixed level each frame wears the trim of the level its first piece came from, as its plain wall did.
+- The face behind a frame was the front's upside down. It is now the front in a mirror, the right way up.
+  This holds for the plain wall panel too.
+
+Of the 27 levels Explorer Mode cuts from, 17 have a frame texture of their own: 1.1.1, 1.1.2, 1.2.2, 1.3.1,
+1.4.1, 1.5.4, 1.5.5, 1.6.1, 2.1.1, 2.1.2, 2.1.3, 2.2.2, 2.3.2, 2.4.2, 2.4.3, 2.6.2 and 2.6.3: every colony
+and prison level. The ten hive levels keep the wall panel.
+
+`ALTLevelGenerate` now says how many of its source levels have a trim of their own.
+
+Checked:
+
+- The sweep on the installed levels (27 sources, four seeds, four sizes): 422 levels built, 414 counted
+  walkable, 3846 frames, the same as in 223-349, so nothing but the frames' faces changed. 2832 of the frames
+  wear a trim of their level's own; 1014, in the hive levels, the wall panel. The walker finished all 414.
+- 108 mixed levels: all built; every face's texture is in the graphics file written with it, but for the one
+  face with texture 65535 that every level of the game carries.
+- **In the game**, standing before a join, old and new (a test hook put the start there and chose the old
+  texture; it is not in the zip): 2.1.1 seed 1 (a striped girder where a smeared panel stood), 2.3.2 seed 1
+  (riveted plate on the jambs and along the lintel) and 1.1.1 seed 1 (plain dark steel). The picture is
+  `docs/img/join_frames.jpg`, old on the left; its bottom row (1.1.1) is brightened to show at all.
+- The engine's tests: 333 run, none failed. Two are new: the choice of the face, and a level with too few.
+
+Not checked: the other fourteen levels' frames by eye; a mixed level's frames by eye; a frame whose trim is
+drawn with a draw routine other than the plain one (every level's choice has routine 0).
+
+Known and left:
+
+- The hive levels have nothing better than the wall panel. A frame may simply not belong there; Frames At
+  Joins off removes them, but for every level at once.
+- 1.1.x's own posts are near black. The frame is true to the level and dull.
+- The jamb's texture is stretched over the whole height of the opening, as the levels' own posts are.
+- Floors and ceilings still change texture at the join; the wedges beside a frame where walls slope are
+  still open.
 
 ## Ideas added with the catalogue (Edward, 20 December 2026): noted, not yet evaluated
 

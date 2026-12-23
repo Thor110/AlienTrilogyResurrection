@@ -95,7 +95,7 @@ int main(int argc, char** argv)
               << r.cellsX << " x " << r.cellsZ << " cells, " << r.faces << " faces, " << r.doors << " doors, " << r.lifts << " lifts, "
               << r.creatures << " creatures, " << r.pickups << " pickups, " << r.objects << " objects, " << r.triggers << " triggers, "
               << r.commands << " commands (" << r.droppedCommands << " dropped), " << r.lockedDoors << " doors kept locked, " << r.unlockedDoors << " unlocked, " << r.liftsKept
-              << " lifts kept, " << r.liftsCycling << " set cycling, " << r.seamHeaders << " seam headers, " << r.seamRisers << " seam risers, " << r.seamFrames << " seam frames, " << r.doorOpeners
+              << " lifts kept, " << r.liftsCycling << " set cycling, " << r.seamHeaders << " seam headers, " << r.seamRisers << " seam risers, " << r.seamFrames << " seam frames (" << r.frameTextures << " of " << r.sources << " levels with a trim of their own), " << r.doorOpeners
               << " door openers added, " << r.stuckDoors << " doors stuck, " << r.pathNodes << " path nodes, attempt " << r.attempt;
     if (r.sources > 1)
     {

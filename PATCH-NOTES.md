@@ -60,8 +60,8 @@ Read from the original's code. Until now a deathmatch was one map with no end.
   its screen (Off, 2 or 3) builds one level from pieces of up to three levels of the same episode, each with
   its own textures. Locked Doors (On or Off): a door stays locked where its switch can be reached first. A
   lift that could leave you stranded goes up and down by itself. Where two pieces meet, the gaps above and
-  below are walled and a frame stands in the join (Frames At Joins, On or Off). The original has no such
-  mode. OURS.
+  below are walled and a frame stands in the join (Frames At Joins, On or Off), in the texture that level's
+  own posts and ribs wear. The original has no such mode. OURS.
 - **Auto Mapper Zoom** (Options > Modern, off until turned on). The weapon menu's map can be made larger and
   moved about, as the Saturn's and PlayStation's can. With the map showing, the mouse wheel over it changes
   its size up to eight times, keeping what the pointer is on in place, and holding the left button on it
