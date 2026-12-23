@@ -140,6 +140,12 @@ if (ALTENGINE_BUILD_TOOLS)
     # does (src/Tools/LevelGenerateMain.cpp).
     add_executable(ALTLevelGenerate src/Tools/LevelGenerateMain.cpp)
     target_link_libraries(ALTLevelGenerate PRIVATE ALTGame ALTFormats alt_warnings)
+
+    # ALTLevelWalk - walks a level file with the engine's own trigger, door
+    # and lift code and says whether the exit was reached; a check on the
+    # generator (src/Tools/LevelWalkMain.cpp).
+    add_executable(ALTLevelWalk src/Tools/LevelWalkMain.cpp)
+    target_link_libraries(ALTLevelWalk PRIVATE ALTGame ALTFormats alt_warnings)
 endif()
 
 # ---------------------------------------------------------------------------

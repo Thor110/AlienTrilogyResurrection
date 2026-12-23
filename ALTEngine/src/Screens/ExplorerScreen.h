@@ -33,6 +33,8 @@ namespace ALTEngine::Screens
         bool turnPieces = true;
         bool creatures = true;
         bool pickups = true;
+        bool lockedDoors = true;
+        bool seamFrames = true;
         // After a level's exit: on to the next seed, or back to this screen.
         bool endless = true;
 

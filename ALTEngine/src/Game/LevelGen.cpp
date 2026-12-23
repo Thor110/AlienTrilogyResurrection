@@ -887,6 +887,263 @@ namespace ALTEngine::Game::LevelGen
             return ((oddOtherWay && (v & 1)) ? v + 2 * turns : v - 2 * turns) & 7;
         }
 
+        // ---- doors and lifts in a joined level -----------------------------
+        //
+        // A door or a lift has a threshold and a count: "unlock door" (1) and
+        // "call lift" (7) add to the count, "open door" (6) and command 5 add
+        // only as the last step. Pieces arrive in any order and from either
+        // side, so the level is walked here as the player would walk it, and
+        // what cannot be relied on is changed:
+        //
+        //   - a locked door keeps its lock when the cells that unlock it can
+        //     be reached before it; otherwise it is hung unlocked;
+        //   - a lift met where it stands, which one call from its own cells
+        //     sets off as often as wanted, is left as the level had it; any
+        //     other lift that is met is set going up and down by itself, so
+        //     that it can be taken from either end.
+        //
+        // The walk is a flood fill over open cells: a step is allowed when
+        // the floors differ by no more than 2 (6 on to or off a ramp or
+        // stair). A shut door's cells stop it; a lift that works joins the
+        // floors at its two ends.
+        struct Access
+        {
+            bool exit = false;
+            int lockedDoors = 0, unlockedDoors = 0, liftsKept = 0, liftsCycling = 0;
+        };
+
+        constexpr uint8_t CYCLE_DWELL = 60;   // the wait at each end, as 2.2.2's own cycling lifts have it
+
+        Access Solve(RawMap& m, bool keepLocks)
+        {
+            Access result;
+            const int H = m.H, W = m.W;
+            if (m.startX < 0 || m.startZ < 0 || m.startX >= W || m.startZ >= H) { return result; }
+            const size_t doorCount = std::min<size_t>(m.doors.size(), 255), liftCount = std::min<size_t>(m.lifts.size(), 255);
+
+            // which door stands on a cell (frame cells are marked apart: they stay a wall), which lift
+            Grid doorAt(H, W, -1), frame(H, W), liftAt(H, W, -1);
+            for (size_t i = 0; i < doorCount; ++i)
+            {
+                const auto& d = m.doors[i];
+                const bool alongZ = d[6] == 2 || d[6] == 6;
+                for (int k = -1; k <= 2; ++k)
+                {
+                    const int z = alongZ ? d[1] + k : d[1], x = alongZ ? d[0] : d[0] + k;
+                    if (!doorAt.in(z, x)) { continue; }
+                    doorAt.at(z, x) = static_cast<int>(i);
+                    if (k == -1 || k == 2) { frame.at(z, x) = 1; }
+                }
+            }
+            std::vector<int> low(liftCount, 0), high(liftCount, 0);
+            for (size_t i = 0; i < liftCount; ++i)
+            {
+                const auto& l = m.lifts[i];
+                if (!liftAt.in(l[1], l[0])) { continue; }
+                low[i] = m.cell(l[1], l[0])[11];
+                high[i] = (low[i] + l[5]) & 0xff;
+                for (int z = l[1]; z < l[1] + std::max<int>(1, l[3]); ++z)
+                {
+                    for (int x = l[0]; x < l[0] + std::max<int>(1, l[2]); ++x) { if (liftAt.in(z, x)) { liftAt.at(z, x) = static_cast<int>(i); } }
+                }
+            }
+
+            // each trigger's cells, and what its chain adds to which door or lift
+            struct Adds { int action, amount, target; };
+            std::vector<std::vector<Cell>> cellsOf(64);
+            std::vector<std::vector<Adds>> chainOf(64);
+            // A switch of type 22 or 26 takes a battery, and fails its chain without one.
+            std::vector<bool> needsBattery(64, false);
+            for (int z = 0; z < H; ++z)
+            {
+                for (int x = 0; x < W; ++x) { const int t = m.cell(z, x)[15]; if (t > 0 && t < 64) { cellsOf[static_cast<size_t>(t)].push_back({ z, x }); } }
+            }
+            for (size_t t = 1; t < 64; ++t)
+            {
+                int i = m.triggers[t][1], guard = 0;
+                while (i != 255 && i < 64 && guard++ < 64)
+                {
+                    const auto& c = m.commands[static_cast<size_t>(i)];
+                    if (c[0] == 255) { break; }
+                    if (c[0] == 4 && c[3] < m.objects.size() && (m.objects[c[3]][2] == 22 || m.objects[c[3]][2] == 26) && chainOf[t].empty()) { needsBattery[t] = true; }
+                    if (c[0] == 1 || c[0] == 5 || c[0] == 6 || c[0] == 7) { chainOf[t].push_back({ c[0], c[2], c[3] }); }
+                    i = c[1];
+                }
+            }
+
+            std::vector<bool> doorOpen(doorCount, false), liftWorks(liftCount, false), liftSeen(liftCount, false);
+            for (size_t i = 0; i < doorCount; ++i)
+            {
+                if (!keepLocks && m.doors[i][4] > 1) { m.doors[i][4] = 1; ++result.unlockedDoors; }
+                if (m.doors[i][4] == 0) { m.doors[i][4] = 1; }
+                if (m.doors[i][2] & 0x40) { doorOpen[i] = true; }   // it starts open
+            }
+
+            auto slope = [](int a) { return a >= 0x2d && a <= 0x38; };
+            // the floors a cell may be stood on at
+            auto floors = [&](int z, int x, int& a, int& b) {
+                const int lift = liftAt.at(z, x);
+                if (lift < 0) { a = b = m.cell(z, x)[11]; return; }
+                const size_t i = static_cast<size_t>(lift);
+                if (liftWorks[i]) { a = low[i]; b = high[i]; }
+                else { a = b = (m.lifts[i][7] & 1) ? high[i] : low[i]; }
+            };
+            auto canStep = [&](int z0, int x0, int z1, int x1) {
+                if (liftAt.at(z0, x0) >= 0 && liftAt.at(z0, x0) == liftAt.at(z1, x1)) { return true; }
+                int a0, b0, a1, b1;
+                floors(z0, x0, a0, b0); floors(z1, x1, a1, b1);
+                const int limit = (slope(m.cell(z0, x0)[10]) || slope(m.cell(z1, x1)[10])) ? 6 : 2;
+                return std::abs(a0 - a1) <= limit || std::abs(a0 - b1) <= limit || std::abs(b0 - a1) <= limit || std::abs(b0 - b1) <= limit;
+            };
+            auto shut = [&](int z, int x) {
+                const auto& n = m.cell(z, x);
+                if (RawMap::Run(n) == NO_RUN || (n[10] >= 0x14 && n[10] <= 0x2c)) { return true; }
+                const int door = doorAt.at(z, x);
+                return door >= 0 && (frame.at(z, x) || !doorOpen[static_cast<size_t>(door)]);
+            };
+            static const int D[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+
+            Grid seen(H, W);
+            for (int round = 0; round < 1024; ++round)
+            {
+                seen = Grid(H, W);
+                std::deque<Cell> queue = { { m.startZ, m.startX } };
+                seen.at(m.startZ, m.startX) = 1;
+                while (!queue.empty())
+                {
+                    const Cell at = queue.front(); queue.pop_front();
+                    for (const auto& d : D)
+                    {
+                        const int z = at.first + d[0], x = at.second + d[1];
+                        if (!seen.in(z, x) || seen.at(z, x) || shut(z, x) || !canStep(at.first, at.second, z, x)) { continue; }
+                        seen.at(z, x) = 1;
+                        queue.push_back({ z, x });
+                    }
+                }
+
+                // what the cells walked so far can add
+                auto reached = [&](size_t t) {
+                    const uint8_t mask = m.triggers[t][0];
+                    if (m.triggers[t][2] == 0) { return false; }
+                    for (const Cell& c : cellsOf[t])
+                    {
+                        if ((mask & 1) && seen.at(c.first, c.second)) { return true; }
+                        if (mask & 2)   // set off by a shot: from the cell or from beside it
+                        {
+                            if (seen.at(c.first, c.second)) { return true; }
+                            for (const auto& d : D) { if (seen.in(c.first + d[0], c.second + d[1]) && seen.at(c.first + d[0], c.second + d[1])) { return true; } }
+                        }
+                    }
+                    return false;
+                };
+                // Batteries: counted only when there lies one in reach for every battery switch in reach.
+                int batteries = 0, batterySwitches = 0;
+                for (const auto& pickup : m.pickups)
+                {
+                    if (pickup[2] == 7 && pickup[6] == 0 && seen.in(pickup[1], pickup[0]) && seen.at(pickup[1], pickup[0])) { ++batteries; }
+                }
+                for (size_t t = 1; t < 64; ++t) { if (needsBattery[t] && !chainOf[t].empty() && reached(t)) { ++batterySwitches; } }
+                const bool powered = batteries >= batterySwitches;
+                std::vector<int> doorAdds(doorCount, 0);
+                std::vector<bool> doorLast(doorCount, false);
+                for (size_t t = 1; t < 64; ++t)
+                {
+                    if (chainOf[t].empty() || !reached(t) || (needsBattery[t] && !powered)) { continue; }
+                    const int uses = m.triggers[t][2];
+                    for (const Adds& a : chainOf[t])
+                    {
+                        const size_t target = static_cast<size_t>(a.target);
+                        if (a.action == 1 && target < doorCount) { doorAdds[target] = std::min(255, doorAdds[target] + a.amount * uses); }
+                        if (a.action == 6 && target < doorCount && (m.triggers[t][0] & 1)) { doorLast[target] = true; }
+                    }
+                }
+
+                bool changed = false;
+                for (size_t i = 0; i < doorCount; ++i)
+                {
+                    // enough unlocking in reach, and cells in reach that open it (or unlocking enough to open it by itself)
+                    const int needs = m.doors[i][4];
+                    if (doorOpen[i] || doorAdds[i] + (doorLast[i] ? 1 : 0) < needs) { continue; }
+                    doorOpen[i] = true; changed = true;
+                    if (needs > 1) { ++result.lockedDoors; }
+                }
+                for (size_t i = 0; i < liftCount; ++i)
+                {
+                    if (liftSeen[i]) { continue; }
+                    auto& l = m.lifts[i];
+                    bool on = false, beside = false, ownCells = false;
+                    for (int z = l[1]; z < l[1] + std::max<int>(1, l[3]); ++z)
+                    {
+                        for (int x = l[0]; x < l[0] + std::max<int>(1, l[2]); ++x)
+                        {
+                            if (!seen.in(z, x) || liftAt.at(z, x) != static_cast<int>(i)) { continue; }
+                            if (seen.at(z, x)) { on = true; }
+                            const int t = m.cell(z, x)[15];
+                            if (t > 0 && t < 64 && (m.triggers[static_cast<size_t>(t)][0] & 1) && m.triggers[static_cast<size_t>(t)][2] == 255
+                                && !needsBattery[static_cast<size_t>(t)])
+                            {
+                                for (const Adds& a : chainOf[static_cast<size_t>(t)]) { if ((a.action == 5 || a.action == 7) && a.target == static_cast<int>(i)) { ownCells = true; } }
+                            }
+                            for (const auto& d : D)
+                            {
+                                const int nz = z + d[0], nx = x + d[1];
+                                if (!seen.in(nz, nx) || !seen.at(nz, nx) || liftAt.at(nz, nx) == static_cast<int>(i)) { continue; }
+                                const int f = m.cell(nz, nx)[11];
+                                if (std::abs(f - low[i]) <= 2 || std::abs(f - high[i]) <= 2) { beside = true; }
+                            }
+                        }
+                    }
+                    if (!on && !beside) { continue; }
+                    liftSeen[i] = true; liftWorks[i] = true; changed = true;
+                    // Left as it is only where it cannot strand the player: met where it
+                    // stands, one call sets it off, its own cells call it as often as wanted,
+                    // and no cell anywhere calls it a limited number of times (a call from
+                    // beside it sends it off empty, and it must be possible to call it back).
+                    bool limited = false;
+                    for (size_t t = 1; t < 64 && !limited; ++t)
+                    {
+                        if (cellsOf[t].empty() || m.triggers[t][2] == 255) { continue; }
+                        for (const Adds& a : chainOf[t]) { if ((a.action == 5 || a.action == 7) && a.target == static_cast<int>(i)) { limited = true; } }
+                    }
+                    if (on && ownCells && !limited && l[10] == 1) { ++result.liftsKept; continue; }
+                    // set going by itself: its count already at its threshold, a wait at each end
+                    if (l[8] == 0) { l[8] = CYCLE_DWELL; }
+                    if (l[9] == 0) { l[9] = CYCLE_DWELL; }
+                    l[10] = 1; l[11] = 1;
+                    ++result.liftsCycling;
+                }
+                if (changed) { continue; }
+
+                // nothing more opens by itself: a locked door that is now in the way is hung unlocked
+                for (size_t i = 0; i < doorCount && !changed; ++i)
+                {
+                    if (doorOpen[i] || m.doors[i][4] <= 1) { continue; }
+                    const auto& d = m.doors[i];
+                    const bool alongZ = d[6] == 2 || d[6] == 6;
+                    for (int k = 0; k <= 1 && !changed; ++k)
+                    {
+                        for (int side : { -1, 1 })
+                        {
+                            const int z = alongZ ? d[1] + k : d[1] + side, x = alongZ ? d[0] + side : d[0] + k;
+                            if (seen.in(z, x) && seen.at(z, x)) { changed = true; break; }
+                        }
+                    }
+                    // unlocked, it still wants its cells: the next round sees to that
+                    if (changed) { m.doors[i][4] = 1; ++result.unlockedDoors; }
+                }
+                if (!changed) { break; }
+            }
+            // a locked door the walk never came to has nothing to wait for
+            for (size_t i = 0; i < doorCount; ++i) { if (!doorOpen[i] && m.doors[i][4] > 1) { m.doors[i][4] = 1; ++result.unlockedDoors; } }
+
+            for (int z = 0; z < H && !result.exit; ++z)
+            {
+                for (int x = 0; x < W; ++x) { if (seen.at(z, x) && EndsLevel(m, m.cell(z, x)[15])) { result.exit = true; break; } }
+            }
+            return result;
+        }
+
+
         struct Source
         {
             RawMap map;
@@ -1103,6 +1360,8 @@ namespace ALTEngine::Game::LevelGen
                         if (run == runs.end() || !owner.in(zo, xo) || owner.at(zo, xo) >= 0) { continue; }
                         const auto& c = cell1(Z, X);
                         const int floorY = int(c[11]) * 32, ceilingY = (c[13] ? int(c[13]) : int(c[11]) + 48) * 32;
+                        // lit as the cell's own faces are, not as the panel's first home was
+                        const uint8_t light = run->second.empty() ? uint8_t((*plainWall)[19] & 0x7f) : uint8_t(run->second.front()[19] & 0x7f);
                         int16_t ax, az, bx, bz;
                         if (zo != Z) { az = bz = worldZ(std::max(Z, zo)); ax = worldX(X); bx = worldX(X + 1); }
                         else { ax = bx = worldX(std::max(X, xo)); az = worldZ(Z); bz = worldZ(Z + 1); }
@@ -1119,12 +1378,170 @@ namespace ALTEngine::Game::LevelGen
                                 out.verts.push_back({ px, static_cast<int16_t>(y1), pz, 0 });
                                 std::array<uint8_t, 20> r = *plainWall;
                                 for (int k = 0; k < 4; ++k) { RawMap::SetCorner(r, k, base + k); }
-                                r[19] &= 0x7f;
+                                r[19] = light;
                                 run->second.push_back(r);
                             }
                         }
                         ++walls;
                     }
+                }
+            }
+            // Seams. Two pieces meet floor to floor, but their ceilings may stand at
+            // different heights, and a floor may be a step off where the opening is
+            // not level across. Nothing in either piece covers that: the cut was
+            // made where its own level ran on unchanged. So the wall above the
+            // lower ceiling, and the riser below the higher floor, are put in here,
+            // with the plain wall panel of the level whose room they are seen from.
+            int headers = 0, risers = 0, frames = 0;
+            {
+                auto worldX = [&](int X) { return static_cast<int16_t>(std::lround((X - W1 / 2.0) * 512.0)); };
+                auto worldZ = [&](int Z) { return static_cast<int16_t>(std::lround((Z - H1 / 2.0) * 512.0)); };
+                auto ceilingOf = [](const std::array<uint8_t, 16>& c) { return c[13] ? int(c[13]) : int(c[11]) + 48; };
+                // a wall in the plane between two cells, from y0 to y1, in the run of the cell it is seen from
+                auto fill = [&](int Z, int X, int zo, int xo, int y0, int y1, size_t piece) {
+                    const std::array<uint8_t, 20>* plainWall = plainWalls[sourceIndex(piece)];
+                    const auto run = runs.find({ Z, X });
+                    if (!plainWall || run == runs.end() || y1 <= y0) { return false; }
+                    int16_t ax, az, bx, bz;
+                    if (zo != Z) { az = bz = worldZ(std::max(Z, zo)); ax = worldX(X); bx = worldX(X + 1); }
+                    else { ax = bx = worldX(std::max(X, xo)); az = worldZ(Z); bz = worldZ(Z + 1); }
+                    for (int side = 0; side < 2; ++side)
+                    {
+                        const int16_t px = side ? bx : ax, pz = side ? bz : az, qx = side ? ax : bx, qz = side ? az : bz;
+                        for (int y = y0; y < y1; y += 512)
+                        {
+                            const int top = std::min(y + 512, y1);
+                            const int base = static_cast<int>(out.verts.size());
+                            out.verts.push_back({ px, static_cast<int16_t>(y), pz, 0 });
+                            out.verts.push_back({ qx, static_cast<int16_t>(y), qz, 0 });
+                            out.verts.push_back({ qx, static_cast<int16_t>(top), qz, 0 });
+                            out.verts.push_back({ px, static_cast<int16_t>(top), pz, 0 });
+                            std::array<uint8_t, 20> r = *plainWall;
+                            for (int k = 0; k < 4; ++k) { RawMap::SetCorner(r, k, base + k); }
+                            r[19] = run->second.empty() ? uint8_t(r[19] & 0x7f) : uint8_t(run->second.front()[19] & 0x7f);
+                            run->second.push_back(r);
+                        }
+                    }
+                    return true;
+                };
+                for (const Edge& j : plan.joins)
+                {
+                    for (const Cell& ci : j.inner)
+                    {
+                        for (const Cell& co : j.outer)
+                        {
+                            if (std::abs(ci.first - co.first) + std::abs(ci.second - co.second) != 1) { continue; }
+                            const int Z = ci.first - Zmin, X = ci.second - Xmin, zo = co.first - Zmin, xo = co.second - Xmin;
+                            if (!owner.in(Z, X) || !owner.in(zo, xo) || owner.at(Z, X) < 0 || owner.at(zo, xo) < 0) { continue; }
+                            const auto& a = cell1(Z, X);
+                            const auto& b = cell1(zo, xo);
+                            const int ca = ceilingOf(a), cb = ceilingOf(b);
+                            // seen from under the higher ceiling
+                            if (ca > cb) { if (fill(Z, X, zo, xo, cb * 32, ca * 32, static_cast<size_t>(owner.at(Z, X)))) { ++headers; } }
+                            else if (cb > ca) { if (fill(zo, xo, Z, X, ca * 32, cb * 32, static_cast<size_t>(owner.at(zo, xo)))) { ++headers; } }
+                            // seen from the lower floor
+                            const int fa = a[11], fb = b[11];
+                            if (fa < fb) { if (fill(Z, X, zo, xo, fa * 32, fb * 32, static_cast<size_t>(owner.at(Z, X)))) { ++risers; } }
+                            else if (fb < fa) { if (fill(zo, xo, Z, X, fb * 32, fa * 32, static_cast<size_t>(owner.at(zo, xo)))) { ++risers; } }
+                        }
+                    }
+                }
+
+                // Frames. Where two pieces meet that were not neighbours in their own
+                // level, the walls change from one cell to the next with nothing
+                // between. A shallow rib is stood in the join: a jamb at each end of
+                // the opening and a lintel under the lower ceiling, as the levels'
+                // own bulkheads have. It is for the eye only: no cell is closed.
+                constexpr int JAMB = 128, LINTEL = 128, DEPTH = 48, VERTEX_ROOM = 56000;
+                for (const Edge& j : plan.joins)
+                {
+                    if (!options.seamFrames) { break; }
+                    const size_t pa = static_cast<size_t>(j.a), pb = static_cast<size_t>(j.b);
+                    if (pool[static_cast<size_t>(placed[pa].shape)].door || pool[static_cast<size_t>(placed[pb].shape)].door) { continue; }
+                    const std::array<uint8_t, 20>* plainWall = plainWalls[sourceIndex(pa)];
+                    if (!plainWall) { continue; }
+                    // the cells along the join, in order: (place along it, a's cell, b's cell)
+                    struct Pair { int along; Cell a, b; };
+                    std::vector<Pair> pairs;
+                    bool acrossZ = false, neighbours = sourceIndex(pa) == sourceIndex(pb) && placed[pa].turn == placed[pb].turn;
+                    for (const Cell& ci : j.inner)
+                    {
+                        for (const Cell& co : j.outer)
+                        {
+                            if (std::abs(ci.first - co.first) + std::abs(ci.second - co.second) != 1) { continue; }
+                            const Cell a(ci.first - Zmin, ci.second - Xmin), b(co.first - Zmin, co.second - Xmin);
+                            if (!owner.in(a.first, a.second) || !owner.in(b.first, b.second) || runs.find(a) == runs.end()) { continue; }
+                            acrossZ = a.first != b.first;
+                            pairs.push_back({ acrossZ ? a.second : a.first, a, b });
+                            // neighbours in their own level too?
+                            const auto fromA = back[pa].find(ci), fromB = back[pb].find(co);
+                            if (fromA == back[pa].end() || fromB == back[pb].end()
+                                || std::abs(fromA->second.first - fromB->second.first) + std::abs(fromA->second.second - fromB->second.second) != 1)
+                            {
+                                neighbours = false;
+                            }
+                        }
+                    }
+                    if (pairs.empty() || neighbours) { continue; }
+                    std::sort(pairs.begin(), pairs.end(), [](const Pair& l, const Pair& r) { return l.along < r.along; });
+                    if (out.verts.size() + pairs.size() * 24 + 48 > VERTEX_ROOM) { break; }
+
+                    // a face both ways round, in the run of a's cell
+                    auto quad = [&](const Cell& home, const std::array<std::array<int, 3>, 4>& corners) {
+                        const auto run = runs.find(home);
+                        for (int side = 0; side < 2; ++side)
+                        {
+                            const int base = static_cast<int>(out.verts.size());
+                            for (int k = 0; k < 4; ++k)
+                            {
+                                const auto& c = corners[static_cast<size_t>(side ? 3 - k : k)];
+                                out.verts.push_back({ static_cast<int16_t>(c[0]), static_cast<int16_t>(c[1]), static_cast<int16_t>(c[2]), 0 });
+                            }
+                            std::array<uint8_t, 20> r = *plainWall;
+                            for (int k = 0; k < 4; ++k) { RawMap::SetCorner(r, k, base + k); }
+                            r[19] = run->second.empty() ? uint8_t(r[19] & 0x7f) : uint8_t(run->second.front()[19] & 0x7f);
+                            run->second.push_back(r);
+                        }
+                    };
+                    // a point: `along` the join, `across` it (from the join's own plane), at height y
+                    const int plane = acrossZ ? worldZ(std::max(pairs[0].a.first, pairs[0].b.first)) : worldX(std::max(pairs[0].a.second, pairs[0].b.second));
+                    auto point = [&](int along, int across, int y) {
+                        return acrossZ ? std::array<int, 3>{ along, y, plane + across } : std::array<int, 3>{ plane + across, y, along };
+                    };
+                    auto edge = [&](int cellAlong) { return acrossZ ? int(worldX(cellAlong)) : int(worldZ(cellAlong)); };
+                    // a box's two faces across the passage and, where asked, the face along it
+                    auto slab = [&](const Cell& home, int a0, int a1, int y0, int y1) {
+                        for (int across : { -DEPTH, DEPTH })
+                        {
+                            quad(home, { point(a0, across, y0), point(a1, across, y0), point(a1, across, y1), point(a0, across, y1) });
+                        }
+                    };
+                    bool any = false;
+                    for (size_t i = 0; i < pairs.size(); ++i)
+                    {
+                        const Pair& pr = pairs[i];
+                        const auto& ca = cell1(pr.a.first, pr.a.second);
+                        const auto& cb = cell1(pr.b.first, pr.b.second);
+                        const int floorY = std::max(int(ca[11]), int(cb[11])) * 32, ceilingY = std::min(ceilingOf(ca), ceilingOf(cb)) * 32;
+                        if (ceilingY - floorY < 768) { continue; }   // too low an opening to take anything off
+                        const int lo = edge(pr.along), hi = edge(pr.along + 1), under = ceilingY - LINTEL;
+                        // the lintel, and its underside
+                        slab(pr.a, lo, hi, under, ceilingY);
+                        quad(pr.a, { point(lo, -DEPTH, under), point(hi, -DEPTH, under), point(hi, DEPTH, under), point(lo, DEPTH, under) });
+                        // a jamb where the opening ends on this side, and its face to the passage
+                        if (i == 0 || pairs[i - 1].along != pr.along - 1)
+                        {
+                            slab(pr.a, lo, lo + JAMB, floorY, under);
+                            quad(pr.a, { point(lo + JAMB, -DEPTH, floorY), point(lo + JAMB, DEPTH, floorY), point(lo + JAMB, DEPTH, under), point(lo + JAMB, -DEPTH, under) });
+                        }
+                        if (i + 1 == pairs.size() || pairs[i + 1].along != pr.along + 1)
+                        {
+                            slab(pr.a, hi - JAMB, hi, floorY, under);
+                            quad(pr.a, { point(hi - JAMB, -DEPTH, floorY), point(hi - JAMB, DEPTH, floorY), point(hi - JAMB, DEPTH, under), point(hi - JAMB, -DEPTH, under) });
+                        }
+                        any = true;
+                    }
+                    if (any) { ++frames; }
                 }
             }
             for (auto& [at, records] : runs)
@@ -1327,16 +1744,29 @@ namespace ALTEngine::Game::LevelGen
                             {
                                 const auto target = targets->find({ static_cast<size_t>(pi), cmd[3] });
                                 int index = target != targets->end() ? target->second : -1;
-                                if (index < 0 && (cmd[0] == 1 || cmd[0] == 6))
+                                if (index < 0 && targets == &doorOf)
                                 {
                                     // The cells that open a door lie in the piece next to it, not in
                                     // the door's own: the nearest copy of that door is the one meant.
                                     long best = -1;
                                     for (const auto& [other, made] : doorOf)
                                     {
-                                        if (other.second != cmd[3]) { continue; }
+                                        if (other.second != cmd[3] || sourceIndex(other.first) != sourceIndex(static_cast<size_t>(pi))) { continue; }
                                         const long dx = long(out.doors[static_cast<size_t>(made)][0]) - X;
                                         const long dz = long(out.doors[static_cast<size_t>(made)][1]) - Z;
+                                        const long d = dx * dx + dz * dz;
+                                        if (best < 0 || d < best) { best = d; index = made; }
+                                    }
+                                }
+                                if (index < 0 && targets == &liftOf)
+                                {
+                                    // and so for the cells that call a lift from the next piece
+                                    long best = -1;
+                                    for (const auto& [other, made] : liftOf)
+                                    {
+                                        if (other.second != cmd[3] || sourceIndex(other.first) != sourceIndex(static_cast<size_t>(pi))) { continue; }
+                                        const long dx = long(out.lifts[static_cast<size_t>(made)][0]) - X;
+                                        const long dz = long(out.lifts[static_cast<size_t>(made)][1]) - Z;
                                         const long d = dx * dx + dz * dz;
                                         if (best < 0 || d < best) { best = d; index = made; }
                                     }
@@ -1364,37 +1794,21 @@ namespace ALTEngine::Game::LevelGen
                     c[15] = uint8_t(found->second);
                 }
             }
-            // Doors. In the original a door opens when the player steps on the
-            // cells in front of it (a trigger whose command is "open door"), and
-            // a locked one needs a switch first. Pieces arrive in any order and
-            // from either side, so the original's cells and switches cannot be
-            // relied on: a door may be met from the side that had no cells, or
-            // before its switch. So every door in a generated level is hung
-            // unlocked, and the cells on both sides of it open it.
-            int unlocked = 0, openers = 0, stuck = 0;
+            // Doors. In the original a door opens when the player presses the use
+            // key on the cells in front of it (a trigger whose command is "open
+            // door"), and a locked one needs a switch first. Pieces arrive in any
+            // order and from either side, so a door may be met from the side
+            // that had no cells: the cells on both sides of every door open it.
+            // Whether a locked door keeps its lock is settled by Solve, below.
+            int openers = 0, stuck = 0;
             {
                 auto blocks = [](int a) { return a >= 0x14 && a <= 0x2c; };
                 for (size_t i = 0; i < out.doors.size() && i < 255; ++i)
                 {
                     auto& door = out.doors[i];
-                    if (door[4] != 1) { door[4] = 1; ++unlocked; }
                     const bool alongZ = door[6] == 2 || door[6] == 6;
-                    // the row of cells on each side of the door's four
-                    std::vector<std::pair<int, int>> sides;
-                    for (int k = -1; k <= 2; ++k)
-                    {
-                        for (int side : { -1, 1 })
-                        {
-                            const int Z = alongZ ? door[1] + k : door[1] + side;
-                            const int X = alongZ ? door[0] + side : door[0] + k;
-                            if (!owner.in(Z, X) || owner.at(Z, X) < 0) { continue; }
-                            const auto& c = cell1(Z, X);
-                            if (c[0] == 0xff && c[1] == 0xff && c[2] == 0xff && c[3] == 0xff) { continue; }
-                            if (blocks(c[10]) || c[10] == 6) { continue; }
-                            sides.push_back({ Z, X });
-                        }
-                    }
-                    // a cell already opens this door if its trigger's chain holds "open door" for it
+                    // The cells that open it: on each side the row against the door, or,
+                    // where every cell of that row is taken by another trigger, the row behind.
                     auto opensThis = [&](int trigger) {
                         int q = out.triggers[static_cast<size_t>(trigger)][1], guard = 0;
                         while (q != 255 && q < 64 && guard++ < 64)
@@ -1407,26 +1821,39 @@ namespace ALTEngine::Game::LevelGen
                     };
                     int made = 0;
                     bool anyOpen = false;
-                    for (const auto& [Z, X] : sides)
+                    for (int side : { -1, 1 })
                     {
-                        auto& c = cell1(Z, X);
-                        if (c[15] != 0 && c[15] < 64)
+                        bool sideOpen = false;
+                        for (int row = 1; row <= 2 && !sideOpen; ++row)
                         {
-                            if (opensThis(c[15])) { anyOpen = true; continue; }
-                            // a trigger that still does something else keeps its cell
-                            if (out.triggers[static_cast<size_t>(c[15])][1] != 255) { continue; }
+                            for (int k = -1; k <= 2; ++k)
+                            {
+                                const int Z = alongZ ? door[1] + k : door[1] + side * row;
+                                const int X = alongZ ? door[0] + side * row : door[0] + k;
+                                if (!owner.in(Z, X) || owner.at(Z, X) < 0) { continue; }
+                                auto& c = cell1(Z, X);
+                                if (c[0] == 0xff && c[1] == 0xff && c[2] == 0xff && c[3] == 0xff) { continue; }
+                                if (blocks(c[10]) || c[10] == 6) { continue; }
+                                if (c[15] != 0 && c[15] < 64)
+                                {
+                                    if (opensThis(c[15])) { sideOpen = true; continue; }
+                                    // a trigger that still does something else keeps its cell
+                                    if (out.triggers[static_cast<size_t>(c[15])][1] != 255) { continue; }
+                                }
+                                if (made == 0)
+                                {
+                                    if (triggerCount >= 63 || commandCount >= 64) { break; }
+                                    made = ++triggerCount;
+                                    out.triggers[static_cast<size_t>(made)] = { 1, uint8_t(commandCount), 255, 0 };
+                                    out.commands[static_cast<size_t>(commandCount)] = { 6, 255, 1, uint8_t(i) };
+                                    ++commandCount;
+                                    ++openers;
+                                }
+                                c[15] = uint8_t(made);
+                                sideOpen = true;
+                            }
                         }
-                        if (made == 0)
-                        {
-                            if (triggerCount >= 63 || commandCount >= 64) { break; }
-                            made = ++triggerCount;
-                            out.triggers[static_cast<size_t>(made)] = { 1, uint8_t(commandCount), 255, 0 };
-                            out.commands[static_cast<size_t>(commandCount)] = { 6, 255, 1, uint8_t(i) };
-                            ++commandCount;
-                            ++openers;
-                        }
-                        c[15] = uint8_t(made);
-                        anyOpen = true;
+                        anyOpen = anyOpen || sideOpen;
                     }
                     if (!anyOpen) { ++stuck; }
                 }
@@ -1456,46 +1883,23 @@ namespace ALTEngine::Game::LevelGen
             report.pieces = static_cast<int>(count); report.joins = static_cast<int>(plan.joins.size());
             report.turned = static_cast<int>(std::count_if(placed.begin(), placed.end(), [](const Placement& p) { return p.turn != 0; }));
             report.walls = walls; report.cellsX = W1; report.cellsZ = H1;
+            report.seamHeaders = headers; report.seamRisers = risers; report.seamFrames = frames;
             report.faces = static_cast<int>(out.faces.size()) - 1; report.vertices = static_cast<int>(out.verts.size());
             report.creatures = static_cast<int>(std::count_if(out.monsters.begin(), out.monsters.end(), [&](const auto& r) { return isCreature(r[0]); }));
             report.pickups = static_cast<int>(out.pickups.size()); report.objects = static_cast<int>(out.objects.size());
             report.doors = static_cast<int>(out.doors.size()); report.lifts = static_cast<int>(out.lifts.size());
             report.triggers = triggerCount; report.commands = commandCount; report.droppedCommands = dropped;
-            report.pathNodes = static_cast<int>(out.paths.size()); report.unlockedDoors = unlocked;
+            report.pathNodes = static_cast<int>(out.paths.size());
             report.doorOpeners = openers; report.stuckDoors = stuck;
+            out.W = W1; out.H = H1;
+            const Access access = Solve(out, options.lockedDoors);
+            report.unlockedDoors = access.unlockedDoors; report.lockedDoors = access.lockedDoors;
+            report.liftsKept = access.liftsKept; report.liftsCycling = access.liftsCycling;
+            // A door nothing can open may stand in the way, so such a level is
+            // not counted as shown walkable.
+            report.exitWalkable = access.exit && stuck == 0;
             report.hasExit = plan.hasExit;
             return true;
-        }
-
-        // Can the exit be walked to? A flood fill over open cells; a step is
-        // allowed when floors differ by no more than 2 (6 on to or off a
-        // ramp or stair). Lifts are not followed.
-        bool ExitWalkable(const RawMap& m)
-        {
-            if (m.startX < 0 || m.startZ < 0 || m.startX >= m.W || m.startZ >= m.H) { return false; }
-            Grid seen(m.H, m.W);
-            std::deque<Cell> queue = { { m.startZ, m.startX } };
-            seen.at(m.startZ, m.startX) = 1;
-            auto slope = [](int a) { return a >= 0x2d && a <= 0x38; };
-            while (!queue.empty())
-            {
-                const Cell at = queue.front(); queue.pop_front();
-                const auto& c = m.cell(at.first, at.second);
-                if (EndsLevel(m, c[15])) { return true; }
-                static const int D[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
-                for (const auto& d : D)
-                {
-                    const int z = at.first + d[0], x = at.second + d[1];
-                    if (!seen.in(z, x) || seen.at(z, x)) { continue; }
-                    const auto& n = m.cell(z, x);
-                    if (RawMap::Run(n) == NO_RUN || (n[10] >= 0x14 && n[10] <= 0x2c)) { continue; }
-                    const int step = std::abs(int(n[11]) - int(c[11]));
-                    if (step > ((slope(n[10]) || slope(c[10])) ? 6 : 2)) { continue; }
-                    seen.at(z, x) = 1;
-                    queue.push_back({ z, x });
-                }
-            }
-            return false;
         }
 
         // ---- more than one source level ------------------------------------
@@ -1894,9 +2298,6 @@ namespace ALTEngine::Game::LevelGen
             r.attempt = attempt;
             r.sources = static_cast<int>(files.size());
             for (const Placement& p : plan.placed) { if (pool[static_cast<size_t>(p.shape)].source != 0) { ++r.piecesFromOthers; } }
-            // A door nothing can open may stand in the way, so such a level is
-            // not counted as shown walkable.
-            r.exitWalkable = ExitWalkable(made) && r.stuckDoors == 0;
             if (r.exitWalkable)
             {
                 finish(made, r);

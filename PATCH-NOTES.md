@@ -58,7 +58,10 @@ Read from the original's code. Until now a deathmatch was one map with no end.
   or back to the screen. The same seed and choices always give the same level. There is no briefing, no
   assessment and no saving in a generated level, and the game's own levels are not changed. Mix Levels on
   its screen (Off, 2 or 3) builds one level from pieces of up to three levels of the same episode, each with
-  its own textures. The original has no such mode. OURS.
+  its own textures. Locked Doors (On or Off): a door stays locked where its switch can be reached first. A
+  lift that could leave you stranded goes up and down by itself. Where two pieces meet, the gaps above and
+  below are walled and a frame stands in the join (Frames At Joins, On or Off). The original has no such
+  mode. OURS.
 - **Auto Mapper Zoom** (Options > Modern, off until turned on). The weapon menu's map can be made larger and
   moved about, as the Saturn's and PlayStation's can. With the map showing, the mouse wheel over it changes
   its size up to eight times, keeping what the pointer is on in place, and holding the left button on it

@@ -78,6 +78,8 @@ namespace ALTEngine::Screens
         turnPieces = IntOr(config, "ExplorerTurnPieces", 1) != 0;
         creatures = IntOr(config, "ExplorerCreatures", 1) != 0;
         pickups = IntOr(config, "ExplorerPickups", 1) != 0;
+        lockedDoors = IntOr(config, "ExplorerLockedDoors", 1) != 0;
+        seamFrames = IntOr(config, "ExplorerSeamFrames", 1) != 0;
         endless = IntOr(config, "ExplorerEndless", 1) != 0;
     }
 
@@ -90,6 +92,8 @@ namespace ALTEngine::Screens
         config.Set("ExplorerTurnPieces", turnPieces ? "1" : "0");
         config.Set("ExplorerCreatures", creatures ? "1" : "0");
         config.Set("ExplorerPickups", pickups ? "1" : "0");
+        config.Set("ExplorerLockedDoors", lockedDoors ? "1" : "0");
+        config.Set("ExplorerSeamFrames", seamFrames ? "1" : "0");
         config.Set("ExplorerEndless", endless ? "1" : "0");
     }
 
@@ -133,7 +137,7 @@ namespace ALTEngine::Screens
         int bgW = 0, bgH = 0;
         SDL_Texture* background = LoadMenuBackground(cdDirectory, renderer, 1, bgW, bgH);
 
-        enum Row { START, SEED, RANDOM, SOURCE, MIX, SIZE, TURN, CREATURES, PICKUPS, RUN, ROWS };
+        enum Row { START, SEED, RANDOM, SOURCE, MIX, SIZE, TURN, CREATURES, PICKUPS, LOCKS, FRAMES, RUN, ROWS };
         int cursor = START;
         const int sourceCount = static_cast<int>(ExplorerSources().size());
         std::mt19937 random(std::random_device{}());
@@ -159,6 +163,8 @@ namespace ALTEngine::Screens
             case TURN: settings.turnPieces = !settings.turnPieces; break;
             case CREATURES: settings.creatures = !settings.creatures; break;
             case PICKUPS: settings.pickups = !settings.pickups; break;
+            case LOCKS: settings.lockedDoors = !settings.lockedDoors; break;
+            case FRAMES: settings.seamFrames = !settings.seamFrames; break;
             case RUN: settings.endless = !settings.endless; break;
             default: return;
             }
@@ -254,6 +260,8 @@ namespace ALTEngine::Screens
             row(TURN, "Turn Pieces: " + onOff(settings.turnPieces));
             row(CREATURES, "Creatures: " + onOff(settings.creatures));
             row(PICKUPS, "Pickups: " + onOff(settings.pickups));
+            row(LOCKS, "Locked Doors: " + onOff(settings.lockedDoors));
+            row(FRAMES, "Frames At Joins: " + onOff(settings.seamFrames));
             row(RUN, std::string("After The Exit: ") + (settings.endless ? "Next Seed" : "Back Here"));
 
             static const char* const HELP[ROWS] = {
@@ -266,6 +274,8 @@ namespace ALTEngine::Screens
                 "PIECES MAY BE TURNED BY QUARTER TURNS. OFF: AS THEY LIE IN THE LEVEL",
                 "OFF: THE PIECES COME WITHOUT THEIR CREATURES",
                 "OFF: THE PIECES COME WITHOUT THEIR PICKUPS",
+                "ON: A DOOR STAYS LOCKED WHERE ITS SWITCH COMES FIRST. OFF: NONE IS LOCKED",
+                "ON: A FRAME STANDS WHERE TWO PIECES MEET. OFF: THE WALLS JUST CHANGE",
                 "NEXT SEED: AN ENDLESS RUN, WEAPONS KEPT. BACK HERE: ONE LEVEL",
             };
             DrawBitmapText(renderer, HELP[cursor], margin, rowY + lineHeight * (ROWS + 1), scale, COLOR_CURSOR);

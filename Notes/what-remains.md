@@ -1544,6 +1544,43 @@ Open from the lists:
   `mapDragging` the hold; events go through SDL_ConvertEventToRenderCoordinates first). Its three strings are after the Testing ones in StringId.h and Strings_English.h.
 - Left open in BUG-REPORTS.md, 12: 1, 4, 16, 22-23 and 24 want detail from the testers; 21 is level data.
 
+## ALTEngine-update-223-349: Explorer Mode dresses its joins (replaces zip 222, which it holds)
+
+Where two pieces of a generated level meet, the holes above a lower ceiling and below a higher floor are now
+walled, and a frame (two jambs and a lintel) stands in the join when the pieces were not neighbours in their
+own level. A new row, Frames At Joins, on the Explorer Mode screen. The walls the generator adds are now lit
+as the room they stand in. With Modern off nothing changes. The account is in `Notes/procedural-levels.md`
+("Seams").
+
+To check in play (Edward):
+
+- Any generated level: look up at the joins between rooms; there should be no black holes above doorways.
+- Whether the frames suit. Frames At Joins off shows the joins without them.
+
+Not done: a frame texture chosen per level; the floor and ceiling at a join; the wedges beside a frame where
+a corridor's walls slope.
+
+## ALTEngine-update-222-349: Explorer Mode keeps locked doors and works its lifts
+
+A generated level is now walked by the generator before it is accepted. A locked door keeps its lock where
+its switch is reached first (and its battery, if the switch takes one); a lift that could strand the player
+is set going up and down by itself; the exit may lie beyond a lift. A new row, Locked Doors, on the Explorer
+Mode screen. A new tool, ALTLevelWalk, plays a level file with the engine's own door, lift and trigger code
+and says whether the exit was reached: it finished every one of 414 generated levels and 108 mixed ones.
+With Modern off nothing changes. The account is in `Notes/procedural-levels.md` ("Locked doors and lifts").
+
+Corrected on the way: a door that had opening cells only on its far side was counted as openable.
+
+To check in play (Edward):
+
+- A level with a locked door (1.1.1, seed 1, size 6 has one, behind the first door): the door refuses, the
+  switch in the room to the left unlocks it, the door then opens.
+- A level with a lift (3.5.1 and 2.1.3 give them most often): the lift goes up and down by itself and can be
+  ridden.
+- Locked Doors off: no door refuses.
+
+Not done: anything that tells the player which door a switch unlocked (the seams came in 223-349).
+
 ## ALTEngine-update-221-348: Explorer Mode mixes levels (replaces zip 220, which it holds)
 
 A new row on the Explorer Mode screen, Mix Levels (Off, 2 or 3): one generated level made of pieces from up
@@ -1578,8 +1615,7 @@ To check in play (Edward):
 - A death, and Load Game from the pause menu, during a run.
 - A gamepad on the Explorer Mode screen.
 
-Still to do: locked doors with their
-switches; the seed shown in play; the two new strings and the screen's rows in the other languages.
+Still to do (locked doors came in 222-349): the seed shown in play; the two new strings and the screen's rows in the other languages.
 
 ## ALTEngine-update-219-347: turned pieces, and the vents corrected (no change to the game)
 

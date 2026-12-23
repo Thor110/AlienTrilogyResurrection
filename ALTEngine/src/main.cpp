@@ -650,6 +650,8 @@ int main(int, char**)
                     options.turnPieces = explorer.turnPieces;
                     options.creatures = explorer.creatures;
                     options.pickups = explorer.pickups;
+                    options.lockedDoors = explorer.lockedDoors;
+                    options.seamFrames = explorer.seamFrames;
                     built = LG::Generate(files, options, generated, generatedGraphics, report, error);
                     usedPieces = pieces;
                 }
@@ -706,7 +708,8 @@ int main(int, char**)
                       << report.turned << " turned, " << report.piecesFromOthers << " from the levels after the first), "
                       << report.cellsX << " x " << report.cellsZ << " cells, "
                       << report.creatures << " creatures, " << report.pickups << " pickups, " << report.doors
-                      << " doors, exit " << (report.exitWalkable ? "walkable" : "not shown walkable") << std::endl;
+                      << " doors (" << report.lockedDoors << " locked), " << report.lifts << " lifts (" << report.liftsCycling
+                      << " set cycling), exit " << (report.exitWalkable ? "walkable" : "not shown walkable") << std::endl;
             message = "LAST LEVEL: SEED " + std::to_string(seed) + " FROM " + fromText;
 
             GL::Set(digits, file, graphicsFile);

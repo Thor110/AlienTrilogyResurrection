@@ -2,7 +2,7 @@
 // levels, as Explorer Mode does, so the result can be looked at or played
 // without going through the menu.
 //
-//   ALTLevelGenerate <level.MAP> <seed> <pieces> <out.MAP> [noturn] [nocreatures] [nopickups] [with <level.MAP>]...
+//   ALTLevelGenerate <level.MAP> <seed> <pieces> <out.MAP> [noturn] [nocreatures] [nopickups] [nolocks] [noframes] [with <level.MAP>]...
 //
 // "with" adds a level whose pieces are mixed in (up to three). Each level's
 // graphics file is read from beside it (L111LEV.MAP -> 111GFX.B16), and the
@@ -39,7 +39,7 @@ int main(int argc, char** argv)
     namespace LG = ALTEngine::Game::LevelGen;
     if (argc != 2 && argc < 5)
     {
-        std::cerr << "usage: ALTLevelGenerate <level.MAP> [<seed> <pieces> <out.MAP> [noturn] [nocreatures] [nopickups] [with <level.MAP>]...]\n";
+        std::cerr << "usage: ALTLevelGenerate <level.MAP> [<seed> <pieces> <out.MAP> [noturn] [nocreatures] [nopickups] [nolocks] [noframes] [with <level.MAP>]...]\n";
         return 2;
     }
     std::ifstream in(argv[1], std::ios::binary);
@@ -64,6 +64,8 @@ int main(int argc, char** argv)
         if (a == "noturn") { options.turnPieces = false; }
         else if (a == "nocreatures") { options.creatures = false; }
         else if (a == "nopickups") { options.pickups = false; }
+        else if (a == "nolocks") { options.lockedDoors = false; }
+        else if (a == "noframes") { options.seamFrames = false; }
         else if (a == "with" && i + 1 < argc) { levels.push_back(argv[++i]); }
     }
     std::vector<LG::SourceFiles> sources;
@@ -92,7 +94,8 @@ int main(int argc, char** argv)
     std::cout << r.pieces << " pieces (" << r.turned << " turned), " << r.joins << " joins, " << r.walls << " walled cells, "
               << r.cellsX << " x " << r.cellsZ << " cells, " << r.faces << " faces, " << r.doors << " doors, " << r.lifts << " lifts, "
               << r.creatures << " creatures, " << r.pickups << " pickups, " << r.objects << " objects, " << r.triggers << " triggers, "
-              << r.commands << " commands (" << r.droppedCommands << " dropped), " << r.unlockedDoors << " doors unlocked, " << r.doorOpeners
+              << r.commands << " commands (" << r.droppedCommands << " dropped), " << r.lockedDoors << " doors kept locked, " << r.unlockedDoors << " unlocked, " << r.liftsKept
+              << " lifts kept, " << r.liftsCycling << " set cycling, " << r.seamHeaders << " seam headers, " << r.seamRisers << " seam risers, " << r.seamFrames << " seam frames, " << r.doorOpeners
               << " door openers added, " << r.stuckDoors << " doors stuck, " << r.pathNodes << " path nodes, attempt " << r.attempt;
     if (r.sources > 1)
     {

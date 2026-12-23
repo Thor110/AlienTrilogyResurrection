@@ -29,6 +29,8 @@ namespace ALTEngine::Game::LevelGen
         bool turnPieces = true;   // allow quarter turns
         bool creatures = true;    // keep the creatures the pieces hold
         bool pickups = true;      // keep the pickups the pieces hold
+        bool lockedDoors = true;  // keep a door locked where its switch can be reached first
+        bool seamFrames = true;   // stand a frame in a join between pieces that were not neighbours
     };
 
     struct Report
@@ -40,13 +42,19 @@ namespace ALTEngine::Game::LevelGen
         // Doors given cells of their own to open them, and doors that could
         // not be given any (no room left in the trigger or command tables).
         int doorOpeners = 0, stuckDoors = 0;
+        int lockedDoors = 0;      // doors that kept their lock: what unlocks each is reached before it
+        int liftsKept = 0;        // lifts left as their level had them
+        int liftsCycling = 0;     // lifts set going up and down by themselves
+        int seamHeaders = 0;      // cells along a join given the wall above the lower ceiling
+        int seamRisers = 0;       // ... and the riser below the higher floor
+        int seamFrames = 0;       // joins given a frame
         int attempt = 0;          // which try of the seed gave this level (0 the first)
         // More than one source level: how many, how many of the pieces came
         // from the levels after the first, and how many of their lights had
         // to take the nearest one in a full light table.
         int sources = 1, piecesFromOthers = 0, lightsApproximated = 0;
         bool hasExit = false;
-        bool exitWalkable = false; // a flood fill from the start reaches the exit (lifts are not followed)
+        bool exitWalkable = false; // the exit can be walked to, through the doors and by the lifts
     };
 
     // How many pieces a level cuts into that the assembler can use, and

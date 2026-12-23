@@ -282,7 +282,7 @@ opened; this was caught by walking into one. Two changes:
 - A trigger's door command that finds no door in its own piece takes the nearest copy of that door.
 - Every door in a generated level is hung unlocked and given cells on both sides that open it, because a door
   may be met from the side that had no cells, or before its switch. A level whose trigger or command table
-  has no room left for a door's cells is not counted as walkable. Locked doors with their switches, in an
+  has no room left for a door's cells is not counted as walkable. Locked doors with their switches came later ("Locked doors and lifts", below); at this point they were, in an
   order that can be played, are left for later.
 
 The Python `join.py` still has the old behaviour: its doors open only where the neighbouring piece happens to
@@ -308,7 +308,7 @@ Checked:
 - The engine's tests: 329 run, none failed (four new: bad input to the generator refused with a reason, and
   the generated level standing in only for its own level).
 
-Not checked: lifts in a generated level; a locked door's notice; a death in a run; loading a save from the
+Not checked at this point: lifts in a generated level; a locked door's notice; a death in a run; loading a save from the
 pause menu during a run; a gamepad on the Explorer Mode screen; the screen in the other five languages (the
 two new menu strings are English only, and the screen's own rows are English as the multiplayer screens
 are); Windows and macOS builds (built and run on Linux only); long runs; sizes above 12 in play.
@@ -316,7 +316,8 @@ are); Windows and macOS builds (built and run on Linux only); long runs; sizes a
 Known and left:
 
 - Mixing pieces from different levels came next: see "Mixing levels" below.
-- The exit can only be relied on where the flood fill reaches it without a lift.
+- The exit could only be relied on where the flood fill reached it without a lift (lifts are followed since
+  "Locked doors and lifts", below).
 - The pause menu's Mission text is the source level's.
 - Nothing shows the seed during play; the Explorer Mode screen shows the last one played, and the log has
   every one.
@@ -374,10 +375,130 @@ Known and left:
 
 - Mixing is inside one episode only. Across episodes it would build, but colony, prison and ship walls meet
   with nothing between them.
-- Even inside an episode the seam between two levels' wall styles is plain: no doorway or frame is put there.
+- Even inside an episode the seam between two levels' wall styles was plain at this point; frames came with
+  "Seams", below.
 - The mixed level plays with the first level's sounds, music and sprites.
 - The mixed graphics file has more than five pages, so a mixed level is for ALTEngine only. A level from one
   source is still a file the original could read.
+
+## Locked doors and lifts (ALTEngine-update-222-349)
+
+Edward: locked doors and lifts.
+
+**How the game does it** (the engine's Doors, Lifts and Triggers code, which follow the original). A door and
+a lift each have a threshold and a count. "Unlock door" (command 1) and "call lift" (7) add to the count;
+"open door" (6) and command 5 add only as the last step. A locked door is a door with a threshold above 1: a
+switch somewhere adds the first, the use key at the door the last. Switches of types 22 and 26 take a battery.
+A lift sets off when its count reaches its threshold; at the other end it stops and clears its count, or,
+with a wait set, goes back by itself.
+
+**What the generator does now** (`Solve` in `src/Game/LevelGen.cpp`, OURS). After a level is joined it is
+walked as the player would walk it, from the start, through doors as they open:
+
+- **A locked door keeps its lock** when the cells that unlock it are reached before it, counting only what
+  can really be thrown: a battery switch counts only when a battery lies in reach for every battery switch in
+  reach. A locked door that stands in the way with no such cells is hung unlocked, as all were before. The
+  new row **Locked Doors** on the Explorer Mode screen (config `ExplorerLockedDoors`; `nolocks` for
+  `ALTLevelGenerate`) turns the locks off altogether.
+- **A door needs cells that open it on the side it is met from.** Before, a door counted as openable if
+  either side had such cells, so a level could be called walkable with a door that only opened from the far
+  side. The cells are now put on both sides, in the row behind where the row against the door is taken by
+  another trigger, and the walk opens a door only when cells for it are in reach.
+- **The cells that call a lift from the next piece** are kept by the same rule as a door's: the nearest copy
+  of that lift from the same level. In a mix a door's or lift's cells no longer take a like-numbered door or
+  lift of another level.
+- **A lift is left as its level had it** only where it cannot strand the player: it is met where it stands,
+  one call sets it off, its own cells call it as often as wanted, and no cell anywhere calls it a limited
+  number of times. **Any other lift that is met is set going up and down by itself** (its count already at
+  its threshold, a wait of 60 at each end, as 2.2.2's own cycling lifts have), so that it can be taken from
+  either end with no switch. In the levels made so far every lift that was met fell under the second rule:
+  the original's lifts lean on one-use calls laid out for one route through the level.
+- **The walk follows lifts**, so an exit beyond a lift now counts. A door's frame cells count as wall, as
+  they are in play.
+
+**ALTLevelWalk** (`src/Tools/LevelWalkMain.cpp`, OURS) is a second opinion on all of that. It loads a level
+file and plays it with the engine's own trigger, door and lift code, no renderer and no creatures: a simple
+player that goes to the nearest cell it has not stood on, presses the use key, waits for what moves, picks up
+batteries, rides lifts, and says whether the exit was reached and which doors never opened. It found three
+faults in the first version of `Solve` (the far-side door above; a lift kept that sent itself away on one-use
+calls and could not be called back; battery switches), all corrected.
+
+Checked:
+
+- 27 sources, four seeds, four sizes: 422 levels built, 414 counted walkable (6 pieces: 101 of 101; 12: 108
+  of 108; 24: 107 of 108; 40: 98 of 105). **The walker reached the exit in all 414**, and, walking the whole
+  of each, opened every one of the 17 doors that kept a lock. 19 lifts were set cycling; the walker rode
+  lifts 123 times.
+- The same with locks off: 414 of 414.
+- 108 mixed levels (pairs and threes in each episode, two seeds, 20 pieces): the walker finished all 108. No
+  door kept its lock in these.
+- In the game, from the main menu: the new row shows; 1.1.1 seed 1 size 6 was started, the first door opened
+  with the use key, and the locked door behind it gave no "door activated" and stayed shut. I then steered
+  to the switch by screenshots and could not tell with certainty that I threw it, so **a locked door has not
+  been seen to open in the game itself**; that it opens after its switch rests on the walker, which runs the
+  same door and trigger code.
+- The engine's tests: 331 run, none failed.
+
+Not checked: a cycling lift seen and ridden in the game; the notice a locked door gives (none appeared when
+I tried one); creatures on a cycling lift.
+
+Known and left:
+
+- The walker steps where floors differ by no more than 2 and does not jump down, as the generator reckons;
+  neither knows about ledges a player could drop from, so some levels called not walkable may be.
+- A switch may be far from its door: nothing tells the player which door a switch unlocked.
+- The Python `join.py` has none of this.
+
+## Seams: the gaps closed and a frame stood in the join (ALTEngine-update-223-349)
+
+Edward: dress the level seams.
+
+**What was wrong at a join.** Pieces are cut where their own level ran on unchanged, so neither side of a cut
+has any wall in its plane. Joined to a different piece, two things showed:
+
+- **Holes.** The two ceilings often stand at different heights, and nothing covered the wall between them:
+  from the higher room one saw out of the level above the lower ceiling (black, or the far side of other
+  rooms). The same below a floor where an opening is not level across. In the sweep below about one join cell
+  in five had such a hole. This was so in every zip since 219.
+- **No transition.** The walls change style from one cell to the next.
+
+**What is done now** (`Join` in `src/Game/LevelGen.cpp`, OURS):
+
+- **The holes are closed**: a wall from the lower ceiling to the higher, in the run of the cell under the
+  higher ceiling, and a riser from the lower floor to the higher, with the plain wall panel of the level
+  whose room they are seen from. Always on.
+- **A frame is stood in the join** where the two pieces were not neighbours in their own level, and neither
+  is a door (a door has its own frame): a jamb a quarter of a cell wide at each end of the opening and a
+  lintel under the lower ceiling, a little under a fifth of a cell deep, as the levels' own bulkheads have.
+  It is for the eye only; no cell is closed and nothing collides with it. Openings lower than a cell and a
+  half get none. The new row **Frames At Joins** on the Explorer Mode screen (config `ExplorerSeamFrames`;
+  `noframes` for `ALTLevelGenerate`) turns the frames off; the holes stay closed.
+- **Lighting.** A face names a light. The walls the generator adds (these, and the walls across unused
+  openings since 219) took the light of the panel they were copied from, which belongs to some other room and
+  may be a switched or flickering one. They now take the light of the cell they stand in.
+
+Checked:
+
+- The sweep (27 sources, four seeds, four sizes): 422 levels built as before, 6076 joins; 5342 join cells
+  given a wall above the lower ceiling, 332 a riser, 3846 joins a frame. No level went over the format's
+  face or vertex count. The walker still finished all 414 counted walkable.
+- 108 mixed levels: all built; every face's texture and light looked up in the files written and found.
+- **In the game**, standing before a join and looking at it, with and without the change (a test hook put
+  the start there; it is not in the zip): 1.1.1 seed 1, the first door (the holes above the door frame are
+  walled) and a corridor join (the hole above is walled, and the frame stands in it, lit as the corridor);
+  1.1.1 + 1.3.1 seed 3, a join between two corridors (frame on both sides and across the top).
+- The engine's tests: 331 run, none failed.
+
+Not checked: every kind of join by eye (I looked at four); a frame at a join on a slope; how a frame looks
+from far off in the larger rooms; whether creatures or shots read oddly through a jamb (they pass through
+it, as it is not in the collision grid).
+
+Known and left:
+
+- The frame uses the level's commonest plain wall panel, squeezed to the frame's width. It reads as a rib,
+  not as a made doorway. A proper frame texture per level, picked by hand, would look better.
+- Floors and ceilings still change texture at the join with nothing between.
+- Where a narrow piece's walls slope (the hexagonal corridors), the wedge beside the frame is not filled.
 
 ## Ideas added with the catalogue (Edward, 20 December 2026): noted, not yet evaluated
 
